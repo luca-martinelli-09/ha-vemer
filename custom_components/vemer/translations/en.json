@@ -3,12 +3,17 @@
     "step": {
       "user": {
         "description": "Use your Vemer app credentials.",
-        "data": { "username": "Email", "password": "Password" }
+        "data": {
+          "username": "Email",
+          "password": "Password"
+        }
       },
       "reauth_confirm": {
         "title": "Sign in to Vemer again",
         "description": "Enter the current password for {username}.",
-        "data": { "password": "Password" }
+        "data": {
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -19,6 +24,52 @@
       "already_configured": "Account already configured",
       "reauth_successful": "Password updated",
       "unique_id_mismatch": "These credentials belong to a different account"
+    }
+  },
+  "services": {
+    "get_programs": {
+      "name": "Get programs",
+      "description": "Returns the programs of the current season, with a T1-T3 level for each hour."
+    },
+    "save_program": {
+      "name": "Save program",
+      "description": "Replaces the schedule of a program you created.",
+      "fields": {
+        "program_id": {
+          "name": "Program",
+          "description": "Id returned by Get programs."
+        },
+        "week": {
+          "name": "Week",
+          "description": "Seven days from Monday, each with 24 levels: T1, T2 or T3."
+        },
+        "expected_week": {
+          "name": "Expected week",
+          "description": "If set, saves only if the program has not changed."
+        }
+      }
+    },
+    "set_temperatures": {
+      "name": "Set T1-T3",
+      "description": "Changes the temperatures of the current season. They apply to every program of the season.",
+      "fields": {
+        "t1": {
+          "name": "T1",
+          "description": "Temperature of level T1."
+        },
+        "t2": {
+          "name": "T2",
+          "description": "Temperature of level T2."
+        },
+        "t3": {
+          "name": "T3",
+          "description": "Temperature of level T3."
+        },
+        "expected_temperatures": {
+          "name": "Expected temperatures",
+          "description": "If set, saves only if T1-T3 have not changed."
+        }
+      }
     }
   }
 }

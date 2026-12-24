@@ -1,0 +1,59 @@
+get_programs:
+  target:
+    entity:
+      integration: vemer
+      domain: climate
+
+save_program:
+  target:
+    entity:
+      integration: vemer
+      domain: climate
+  fields:
+    program_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+    week:
+      required: true
+      selector:
+        object:
+    expected_week:
+      selector:
+        object:
+
+set_temperatures:
+  target:
+    entity:
+      integration: vemer
+      domain: climate
+  fields:
+    t1:
+      selector:
+        number:
+          min: 5
+          max: 35
+          step: 0.1
+          mode: box
+          unit_of_measurement: "°C"
+    t2:
+      selector:
+        number:
+          min: 5
+          max: 35
+          step: 0.1
+          mode: box
+          unit_of_measurement: "°C"
+    t3:
+      selector:
+        number:
+          min: 5
+          max: 35
+          step: 0.1
+          mode: box
+          unit_of_measurement: "°C"
+    expected_temperatures:
+      selector:
+        object:

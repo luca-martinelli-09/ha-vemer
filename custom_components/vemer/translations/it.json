@@ -3,12 +3,17 @@
     "step": {
       "user": {
         "description": "Usa le credenziali dell'app Vemer.",
-        "data": { "username": "Email", "password": "Password" }
+        "data": {
+          "username": "Email",
+          "password": "Password"
+        }
       },
       "reauth_confirm": {
         "title": "Accedi di nuovo a Vemer",
         "description": "Inserisci la password attuale di {username}.",
-        "data": { "password": "Password" }
+        "data": {
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -19,6 +24,52 @@
       "already_configured": "Account già configurato",
       "reauth_successful": "Password aggiornata",
       "unique_id_mismatch": "Le credenziali appartengono a un altro account"
+    }
+  },
+  "services": {
+    "get_programs": {
+      "name": "Leggi i programmi",
+      "description": "Restituisce i programmi della stagione attuale, con un livello T1-T3 per ogni ora."
+    },
+    "save_program": {
+      "name": "Salva un programma",
+      "description": "Sostituisce gli orari di un programma creato da te.",
+      "fields": {
+        "program_id": {
+          "name": "Programma",
+          "description": "Id restituito da Leggi i programmi."
+        },
+        "week": {
+          "name": "Settimana",
+          "description": "Sette giorni da lunedì, ognuno con 24 livelli T1, T2 o T3."
+        },
+        "expected_week": {
+          "name": "Settimana attesa",
+          "description": "Se indicata, salva solo se il programma non è cambiato."
+        }
+      }
+    },
+    "set_temperatures": {
+      "name": "Imposta T1-T3",
+      "description": "Cambia le temperature della stagione attuale. Valgono per tutti i programmi della stagione.",
+      "fields": {
+        "t1": {
+          "name": "T1",
+          "description": "Temperatura del livello T1."
+        },
+        "t2": {
+          "name": "T2",
+          "description": "Temperatura del livello T2."
+        },
+        "t3": {
+          "name": "T3",
+          "description": "Temperatura del livello T3."
+        },
+        "expected_temperatures": {
+          "name": "Temperature attese",
+          "description": "Se indicate, salva solo se T1-T3 non sono cambiate."
+        }
+      }
     }
   }
 }

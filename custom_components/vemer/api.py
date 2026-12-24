@@ -16,6 +16,19 @@ from .const import (
 
 type Json = dict[str, Any]
 
+# Campi che GetAdvancedSettings restituisce ma SaveAdvancedSettings non prevede.
+READ_ONLY_SETTINGS = {
+    "StatusCode",
+    "TensioneBatteria",
+    "TodayProgramDetails",
+    "TodayProgramName",
+    "dtLastCommunication",
+    "flOnline",
+    "vlSogliaBatteria",
+    "vlTempoMedioModem",
+    *(f"debug_info{index}" for index in range(8)),
+}
+
 
 class VemerError(HomeAssistantError):
     """L'API ha rifiutato la richiesta."""
@@ -67,6 +80,31 @@ class VemerClient:
         reply = await self._call("GetUserPrograms", service="Program")
         return reply.get("Programs") or []
 
+    async def get_program(self, program_id: int) -> Json:
+        """Legge gli orari di un programma."""
+        reply = await self._call(
+            "GetUserProgram", service="Program", idProgramma=program_id
+        )
+        program: Json | None = reply.get("Program")
+        if not program:
+            raise VemerError(f"Programma {program_id} non trovato")
+        return program
+
+    async def save_program(self, program: Json) -> None:
+        """Sovrascrive un programma."""
+        await self._call("SaveUserProgram", service="Program", Program=program)
+
+    async def get_settings(self, device_id: int) -> Json:
+        """Legge le impostazioni avanzate, comprese le temperature T1-T3."""
+        return await self._call("GetAdvancedSettings", idMithos=device_id)
+
+    async def save_settings(self, settings: Json) -> None:
+        """Sovrascrive tutte le impostazioni avanzate con quelle lette e modificate."""
+        await self._call(
+            "SaveAdvancedSettings",
+            **{k: v for k, v in settings.items() if k not in READ_ONLY_SETTINGS},
+        )
+
     async def unlock(self, device_id: int) -> None:
         """Annulla la modifica fatta dal pannello."""
         await self._call("Unlock", idMithos=device_id)
@@ -114,12 +152,12 @@ class VemerClient:
         async with self._lock:
             if not self._auth:
                 await self._login()
-            reply = await self._post(path, self._auth | params)
+            reply = await self._post(path, params | self._auth)
             if reply.get("StatusCode") == STATUS_INVALID_SESSION:
                 if not relogin:
                     raise VemerSessionLostError("Sessione chiusa da un altro login")
                 await self._login()
-                reply = await self._post(path, self._auth | params)
+                reply = await self._post(path, params | self._auth)
         if reply.get("StatusCode") != STATUS_OK:
             raise VemerError(f"{operation} rifiutato: codice {reply.get('StatusCode')}")
         return reply

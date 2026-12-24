@@ -43,6 +43,7 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
         self.client = client
         self.devices: dict[int, str] = {}
         self.programs: list[Json] = []
+        self.settings: dict[int, Json] = {}
         self._paused_until: datetime | None = None
 
     def resume(self) -> None:
@@ -68,7 +69,7 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
             statuses = await self._read_all(relogin=relogin)
             if relogin:
                 # I programmi si modificano dall'app: rilegge dopo ogni suo uso.
-                await self._read_programs()
+                await self.read_programs()
         except VemerSessionLostError:
             _LOGGER.info("App Vemer in uso: letture sospese per %s", APP_PAUSE)
             self._paused_until = now + APP_PAUSE
@@ -76,9 +77,18 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
         self._paused_until = None
         return statuses
 
-    async def _read_programs(self) -> None:
+    async def read_programs(self) -> None:
+        """Rilegge programmi e temperature; se fallisce il termostato resta usabile."""
         try:
             self.programs = await self.client.get_programs()
+            self.programs = [
+                await self.client.get_program(program["id"])
+                for program in self.programs
+            ]
+            self.settings = {
+                device_id: await self.client.get_settings(device_id)
+                for device_id in self.devices
+            }
         except VemerError as err:
             _LOGGER.warning("Programmi non leggibili: %s", err)
 

@@ -1,11 +1,12 @@
 [project]
 name = "ha-vemer"
-version = "0.2.0"
+version = "0.3.0"
 description = "Cronotermostati Vemer in Home Assistant"
 requires-python = ">=3.14.2"
 
 [dependency-groups]
 dev = [
+    "home-assistant-frontend==20260930.5",
     "mypy==2.5.0",
     "pre-commit==4.7.0",
     "pytest-cov",
@@ -32,6 +33,8 @@ select = ["ASYNC", "B", "C4", "E", "F", "I", "N", "PT", "RUF", "S", "SIM", "UP",
 [tool.mypy]
 files = ["custom_components"]
 strict = true
+# Home Assistant riesporta le API dei componenti senza __all__.
+implicit_reexport = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

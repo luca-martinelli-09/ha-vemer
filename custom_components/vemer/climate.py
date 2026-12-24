@@ -12,17 +12,21 @@ from homeassistant.components.climate.const import (
 )
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import Json
-from .const import DOMAIN, Mode
+from .api import READ_ONLY_SETTINGS, Json
+from .const import DOMAIN, MAX_TEMP, MIN_TEMP, Mode
 from .coordinator import VemerConfigEntry, VemerCoordinator
+from .programs import LEVELS, Week, program_with_week, week_from_program
 
 # I comandi passano già uno alla volta dal client.
 PARALLEL_UPDATES = 0
+
+# Li aggiorna Vemer da sola: dopo un salvataggio possono cambiare.
+VOLATILE_SETTINGS = {"flToFlush", "vlCounterTemporizzazioni"}
 
 
 async def async_setup_entry(
@@ -45,8 +49,8 @@ class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
     _attr_name = None
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
-    _attr_min_temp = 5
-    _attr_max_temp = 35
+    _attr_min_temp = MIN_TEMP
+    _attr_max_temp = MAX_TEMP
 
     def __init__(
         self, coordinator: VemerCoordinator, device_id: int, name: str
@@ -193,6 +197,103 @@ class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
         await self._send(
             self.coordinator.client.set_program, self._programs[preset_mode]
         )
+
+    async def async_get_programs(self) -> Json:
+        """Restituisce i programmi della stagione, dagli ultimi dati letti."""
+        settings = self.coordinator.settings.get(self._device_id, {})
+        programs = {program["id"]: program for program in self.coordinator.programs}
+        return {
+            "active_program_id": self._status.get("idProgramma"),
+            "temperatures": {
+                level: settings.get(self._temperature_field(level)) for level in LEVELS
+            },
+            "programs": [
+                {
+                    "id": program_id,
+                    "name": name,
+                    "editable": not programs[program_id].get("flProgrammaDefault"),
+                    "week": week,
+                }
+                for name, program_id in self._programs.items()
+                if (week := week_from_program(programs[program_id]))
+            ],
+        }
+
+    async def async_save_program(
+        self, program_id: int, week: Week, expected_week: Week | None = None
+    ) -> None:
+        """Salva gli orari di un programma e lo riapplica se è in corso."""
+        client = self.coordinator.client
+        if program_id not in self._programs.values():
+            raise ServiceValidationError("Programma non trovato per questa stagione")
+        program = await client.get_program(program_id)
+        self.coordinator.resume()
+        if program.get("flProgrammaDefault"):
+            raise ServiceValidationError("I programmi predefiniti sono in sola lettura")
+        if expected_week is not None and week_from_program(program) != expected_week:
+            await self.coordinator.read_programs()
+            raise ServiceValidationError(
+                "Il programma è cambiato nel frattempo: ricaricalo prima di salvare"
+            )
+        await client.save_program(program_with_week(program, week))
+        await self.coordinator.read_programs()
+        if self.hvac_mode == HVACMode.AUTO and (
+            self._status.get("idProgramma") == program_id
+        ):
+            await self._send(client.set_program, program_id)
+
+    async def async_set_temperatures(
+        self, expected_temperatures: Json | None = None, **temperatures: float
+    ) -> None:
+        """Cambia T1-T3 della stagione, che valgono per tutti i suoi programmi.
+
+        Vemer salva solo tutte le impostazioni insieme: le rilegge appena prima e
+        controlla dopo che le altre siano rimaste uguali.
+        """
+        if not temperatures:
+            raise ServiceValidationError("Indica almeno una temperatura")
+        client = self.coordinator.client
+        before = await client.get_settings(self._device_id)
+        self.coordinator.resume()
+        self._store_settings(before)
+        current = {
+            level: before.get(self._temperature_field(level)) for level in LEVELS
+        }
+        if None in current.values():
+            raise HomeAssistantError("Vemer non ha restituito le temperature attuali")
+        if expected_temperatures is not None and current != expected_temperatures:
+            raise ServiceValidationError(
+                "Le temperature sono cambiate nel frattempo: ricarica la scheda"
+            )
+        wanted = before | {
+            self._temperature_field(level.upper()): value
+            for level, value in temperatures.items()
+        }
+        await client.save_settings(wanted)
+        after = await client.get_settings(self._device_id)
+        self._store_settings(after)
+        altered = [
+            field
+            for field, value in wanted.items()
+            if field not in READ_ONLY_SETTINGS | VOLATILE_SETTINGS
+            and after.get(field) != value
+        ]
+        if altered:
+            raise HomeAssistantError(
+                "Dopo il salvataggio queste impostazioni non corrispondono, "
+                f"controllale nell'app Vemer: {', '.join(altered)}"
+            )
+        await self.coordinator.async_request_refresh()
+
+    def _temperature_field(self, level: str) -> str:
+        season = "Summer" if self._status.get("flSummerUser") else "Winter"
+        return f"vlT{season}{level}"
+
+    def _store_settings(self, settings: Json) -> None:
+        self.coordinator.settings = {
+            **self.coordinator.settings,
+            self._device_id: settings,
+        }
 
     async def async_turn_on(self) -> None:
         """Riaccende seguendo il programma."""

@@ -1,12 +1,18 @@
 {
   "domain": "vemer",
   "name": "Vemer",
-  "codeowners": ["@luca-martinelli-09"],
+  "codeowners": [
+    "@luca-martinelli-09"
+  ],
   "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
   "documentation": "https://github.com/luca-martinelli-09/ha-vemer",
   "integration_type": "hub",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/luca-martinelli-09/ha-vemer/issues",
   "requirements": [],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }

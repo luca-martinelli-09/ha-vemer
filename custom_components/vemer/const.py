@@ -7,6 +7,9 @@ DOMAIN = "vemer"
 BASE_URL = "https://ws.vemer.it"
 REQUEST_TIMEOUT = 30
 SCAN_INTERVAL = timedelta(seconds=60)
+MIN_TEMP = 5
+MAX_TEMP = 35
+
 APP_PAUSE = timedelta(minutes=15)
 
 STATUS_OK = 0

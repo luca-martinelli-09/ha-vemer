@@ -1,0 +1,13 @@
+{
+  "services": {
+    "get_programs": {
+      "service": "mdi:calendar-clock"
+    },
+    "save_program": {
+      "service": "mdi:content-save"
+    },
+    "set_temperatures": {
+      "service": "mdi:thermometer-lines"
+    }
+  }
+}

@@ -1,13 +1,37 @@
 """Integrazione dei cronotermostati Vemer."""
 
+from pathlib import Path
+
+from homeassistant.components.frontend import add_extra_js_url
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
+from homeassistant.loader import async_get_integration
 
 from .api import VemerClient
+from .const import DOMAIN
 from .coordinator import VemerConfigEntry, VemerCoordinator
+from .services import async_setup_services
 
 PLATFORMS = [Platform.CLIMATE]
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+CARD_FILE = Path(__file__).parent / "frontend" / "vemer-program-card.js"
+CARD_URL = f"/{DOMAIN}/{CARD_FILE.name}"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Registra le azioni e la scheda dei programmi."""
+    async_setup_services(hass)
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig(CARD_URL, str(CARD_FILE))]
+    )
+    integration = await async_get_integration(hass, DOMAIN)
+    add_extra_js_url(hass, f"{CARD_URL}?v={integration.version}")
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: VemerConfigEntry) -> bool:

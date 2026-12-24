@@ -36,6 +36,39 @@ STATUS = {
 }
 
 
+SETTINGS = {
+    "StatusCode": 0,
+    "flOnline": True,
+    "deEmailAllarme": USER,
+    "dtScadenzaManuale": "/Date(928142400000+0200)/",
+    "flAllarmeTMinEnabled": True,
+    "idMithos": 1,
+    "vlTWinterOFF": 6.0,
+    "vlTWinterT1": 16.0,
+    "vlTWinterT2": 18.5,
+    "vlTWinterT3": 20.0,
+    "vlTSummerT1": 80.0,
+    "vlTSummerT2": 23.0,
+    "vlTSummerT3": 25.0,
+}
+
+
+def program(program_id, name, **fields):
+    details = [
+        {"cdGiorno": day, "vlOra": hour, "vlOffset": 0, "cdTSetPoint": "T1"}
+        for day in range(1, 8)
+        for hour in range(24)
+    ]
+    return {
+        "id": program_id,
+        "deDescrizione": name,
+        "flSummer": False,
+        "flProgrammaDefault": False,
+        "Details": details,
+        **fields,
+    }
+
+
 class FakeVemer:
     def __init__(self):
         self.calls = []
@@ -43,11 +76,13 @@ class FakeVemer:
         self.login_code = 0
         self.http_status = 200
         self.errors = {}
+        self.altered_settings = {}
         self.statuses = {1: dict(STATUS)}
+        self.settings = dict(SETTINGS)
         self.programs = [
-            {"id": 5, "deDescrizione": "Lavoro", "flSummer": False},
-            {"id": 7, "deDescrizione": "Vacanza", "flSummer": False},
-            {"id": 8, "deDescrizione": "Estate", "flSummer": True},
+            program(5, "Lavoro"),
+            program(7, "Vacanza", flProgrammaDefault=True),
+            program(8, "Estate", flSummer=True),
         ]
 
     @property
@@ -77,13 +112,29 @@ class FakeVemer:
             return {"StatusCode": 11}
         if name == "GetUserPrograms":
             code = self.errors.get(name, 0)
-            return {"StatusCode": code, "Programs": self.programs}
+            summaries = [
+                {key: value for key, value in program.items() if key != "Details"}
+                for program in self.programs
+            ]
+            return {"StatusCode": code, "Programs": summaries}
         if name == "GetUserProgram":
-            program = next(p for p in self.programs if p["id"] == data["idProgramma"])
-            slot = {"cdGiorno": 1, "vlOra": 6, "vlOffset": 0, "cdTSetPoint": "T2"}
-            return {"StatusCode": 0, "Program": program | {"Details": [slot]}}
+            code = self.errors.get(name, 0)
+            found = [p for p in self.programs if p["id"] == data["idProgramma"]]
+            return {"StatusCode": code, "Program": found[0] if found else None}
+        if name == "SaveUserProgram":
+            saved = data["Program"]
+            self.programs = [
+                saved if program["id"] == saved["id"] else program
+                for program in self.programs
+            ]
+            return {"StatusCode": 0}
         if name == "GetAdvancedSettings":
-            return {"StatusCode": 0, "vlTWinterT2": 18.5, "deEmailAllarme": USER}
+            return self.settings
+        if name == "SaveAdvancedSettings":
+            if code := self.errors.get(name, 0):
+                return {"StatusCode": code}
+            self.settings = {**self.settings, **data, **self.altered_settings}
+            return {"StatusCode": 0}
         if name == "GetMithosListV3":
             devices = [{"Id": i, "deDescrizione": f"Casa {i}"} for i in self.statuses]
             return {"StatusCode": 0, "List": [{"Id": 0, "List": devices}]}

@@ -42,7 +42,7 @@ def test_programs_without_names(monkeypatch, capsys):
     read_status.main(["programs"])
 
     output = capsys.readouterr().out
-    assert "giorno 1: 6+0=T2" in output
+    assert "giorno 1: 0+0=T1 1+0=T1" in output
     assert '"vlTWinterT2": 18.5' in output
     for secret in (USER, PASSWORD, fake.token, "Lavoro"):
         assert secret not in output
