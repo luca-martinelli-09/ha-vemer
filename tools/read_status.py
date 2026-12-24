@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Legge lo stato dei termostati Vemer. Non invia nessun comando.
 
-Uso: python3 tools/leggi_stato.py
+Uso:
+  python3 tools/read_status.py            stato, un passaggio alla volta
+  python3 tools/read_status.py programs   programmi settimanali e temperature T1-T3
 """
 
 import getpass
 import json
+import sys
 import urllib.request
 
 BASE_URL = "https://ws.vemer.it"
@@ -83,12 +86,13 @@ class Session:
             raise SystemExit(f"Login rifiutato: codice {reply.get('StatusCode')}")
         self._auth = {key: reply[key] for key in ("idUtente", "tokenGUID")}
 
-    def read(self, operation, **params):
-        reply = post(f"Mithos/{operation}", {**self._auth, **params})
+    def read(self, operation, service="Mithos", **params):
+        path = f"{service}/{operation}"
+        reply = post(path, {**self._auth, **params})
         if reply.get("StatusCode") == INVALID_SESSION:
             print("Sessione persa: rifaccio il login (l'app verrà scollegata).")
             self._login()
-            reply = post(f"Mithos/{operation}", {**self._auth, **params})
+            reply = post(path, {**self._auth, **params})
         return reply
 
 
@@ -100,7 +104,34 @@ def show(session, devices):
             print(json.dumps(safe(reply), indent=2, sort_keys=True))
 
 
-def main():
+def show_programs(session, devices):
+    for number, device in enumerate(devices, 1):
+        settings = session.read("GetAdvancedSettings", idMithos=device["Id"])
+        levels = {
+            key: value
+            for key, value in settings.items()
+            if key.startswith(("vlTWinter", "vlTSummer"))
+        }
+        print(f"Temperature del termostato {number}:")
+        print(json.dumps(levels, indent=2, sort_keys=True))
+    programs = session.read("GetUserPrograms", service="Program").get("Programs") or []
+    for number, summary in enumerate(programs, 1):
+        reply = session.read(
+            "GetUserProgram", service="Program", idProgramma=summary["id"]
+        )
+        program = reply.get("Program") or {}
+        season = "estate" if program.get("flSummer") else "inverno"
+        default = program.get("flProgrammaDefault")
+        print(f"\nProgramma {number} ({season}, predefinito: {default})")
+        days = {}
+        for detail in program.get("Details") or []:
+            slot = "{vlOra}+{vlOffset}={cdTSetPoint}".format(**detail)
+            days.setdefault(detail["cdGiorno"], []).append(slot)
+        for day, slots in days.items():
+            print(f"  giorno {day}: {' '.join(slots)}")
+
+
+def main(arguments=()):
     user = input("Email Vemer: ").strip()
     session = Session(user, getpass.getpass())
     groups = session.read("GetMithosListV3").get("List") or []
@@ -108,6 +139,10 @@ def main():
     print(f"Termostati trovati: {len(devices)}")
     for device in devices:
         print(json.dumps(safe(device), sort_keys=True))
+
+    if "programs" in arguments:
+        show_programs(session, devices)
+        return
 
     for step in STEPS:
         answer = input(f"\nMetti il termostato {step}. Invio = leggi, s = salta: ")
@@ -119,4 +154,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

@@ -12,7 +12,9 @@
 - Cambiare temperatura porta in manuale. Lettura ogni 60 secondi.
 - Se un altro login chiude la sessione, le letture si fermano 15 minuti per non scollegare
   l'app; un comando riapre subito la sessione.
-- Fuori: modifica programmi, gruppi, vacanze, cambio stagione.
+- Menu dei programmi della stagione attuale; riletti all'avvio e dopo ogni uso dell'app.
+- Prossimo passo: griglia per modificare i programmi (servizio `/Program`).
+- Fuori: gruppi, vacanze, cambio stagione.
 
 ## API
 - Ogni chiamata è un POST JSON con `idUtente` e `tokenGUID`, ottenuti da `/User/Login`.
@@ -34,7 +36,7 @@
    `vemer-gw`), quindi l'integrazione invia `Unlock` prima del comando.
 
 ## Piano
-1. `tools/leggi_stato.py`: sola lettura, verifica le ipotesi.
+1. `tools/read_status.py`: sola lettura, verifica le ipotesi.
 2. `api.py`: login, rinnovo sessione, letture e comandi.
 3. `coordinator.py`, `config_flow.py`, `climate.py`.
 4. Test con API simulata; poi prova dei comandi sul termostato reale.

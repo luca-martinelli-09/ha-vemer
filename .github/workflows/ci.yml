@@ -34,5 +34,3 @@ jobs:
       - uses: hacs/action@22.5.0
         with:
           category: integration
-          # Il logo va pubblicato a parte in home-assistant/brands.
-          ignore: brands

@@ -1,4 +1,4 @@
-from tools import leggi_stato
+from tools import read_status
 
 from .conftest import PASSWORD, USER, FakeVemer
 
@@ -14,7 +14,7 @@ def test_only_reads_hides_secrets_and_recovers_session(monkeypatch, capsys):
         calls.append(name)
         return fake.reply(name, payload)
 
-    monkeypatch.setattr(leggi_stato, "post", post)
+    monkeypatch.setattr(read_status, "post", post)
 
     def answer(_=""):
         fake.expire()
@@ -22,11 +22,27 @@ def test_only_reads_hides_secrets_and_recovers_session(monkeypatch, capsys):
 
     monkeypatch.setattr("builtins.input", answer)
     monkeypatch.setattr("getpass.getpass", lambda: PASSWORD)
-    leggi_stato.main()
+    read_status.main()
 
     output = capsys.readouterr().out
-    assert output.count('"cdStatoUser": 1') == len(leggi_stato.STEPS)
-    assert calls.count("Login") == 1 + len(leggi_stato.STEPS)
+    assert output.count('"cdStatoUser": 1') == len(read_status.STEPS)
+    assert calls.count("Login") == 1 + len(read_status.STEPS)
     for secret in (USER, PASSWORD, fake.token, "Casa 1", "segret"):
         assert secret not in output
     assert set(calls) == {"Login", "GetMithosListV3", "GetStatus", "GetMithosSettings"}
+
+
+def test_programs_without_names(monkeypatch, capsys):
+    fake = FakeVemer()
+    monkeypatch.setattr(
+        read_status, "post", lambda path, data: fake.reply(path.split("/")[-1], data)
+    )
+    monkeypatch.setattr("builtins.input", lambda _="": USER)
+    monkeypatch.setattr("getpass.getpass", lambda: PASSWORD)
+    read_status.main(["programs"])
+
+    output = capsys.readouterr().out
+    assert "giorno 1: 6+0=T2" in output
+    assert '"vlTWinterT2": 18.5' in output
+    for secret in (USER, PASSWORD, fake.token, "Lavoro"):
+        assert secret not in output

@@ -47,11 +47,6 @@ class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
     _attr_target_temperature_step = 0.5
     _attr_min_temp = 5
     _attr_max_temp = 35
-    _attr_supported_features = (
-        ClimateEntityFeature.TARGET_TEMPERATURE
-        | ClimateEntityFeature.TURN_ON
-        | ClimateEntityFeature.TURN_OFF
-    )
 
     def __init__(
         self, coordinator: VemerCoordinator, device_id: int, name: str
@@ -79,6 +74,48 @@ class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
             super().available
             and bool(self._status)
             and not self._status.get("flRitardoComunicazione")
+        )
+
+    @property
+    def supported_features(self) -> ClimateEntityFeature:
+        """I programmi compaiono solo se l'account ne ha."""
+        features = (
+            ClimateEntityFeature.TARGET_TEMPERATURE
+            | ClimateEntityFeature.TURN_ON
+            | ClimateEntityFeature.TURN_OFF
+        )
+        if self._programs:
+            features |= ClimateEntityFeature.PRESET_MODE
+        return features
+
+    @property
+    def _programs(self) -> dict[str, int]:
+        """Programmi della stagione attuale: nome -> id."""
+        summer = bool(self._status.get("flSummerUser"))
+        programs = [
+            (program.get("deDescrizione") or "Programma", program["id"])
+            for program in self.coordinator.programs
+            if bool(program.get("flSummer")) == summer
+        ]
+        names = [name for name, _ in programs]
+        return {
+            name if names.count(name) == 1 else f"{name} ({program_id})": program_id
+            for name, program_id in programs
+        }
+
+    @property
+    def preset_modes(self) -> list[str]:
+        """Nomi dei programmi disponibili."""
+        return list(self._programs)
+
+    @property
+    def preset_mode(self) -> str | None:
+        """Programma in corso, se il termostato ne segue uno."""
+        if self.hvac_mode != HVACMode.AUTO:
+            return None
+        active = self._status.get("idProgramma")
+        return next(
+            (name for name, id_ in self._programs.items() if id_ == active), None
         )
 
     @property
@@ -150,6 +187,12 @@ class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
             await self.async_set_hvac_mode(hvac_mode)
             return
         await self._send(self.coordinator.client.set_manual, kwargs[ATTR_TEMPERATURE])
+
+    async def async_set_preset_mode(self, preset_mode: str) -> None:
+        """Avvia il programma scelto."""
+        await self._send(
+            self.coordinator.client.set_program, self._programs[preset_mode]
+        )
 
     async def async_turn_on(self) -> None:
         """Riaccende seguendo il programma."""

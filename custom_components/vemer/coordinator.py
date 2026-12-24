@@ -42,6 +42,7 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
         )
         self.client = client
         self.devices: dict[int, str] = {}
+        self.programs: list[Json] = []
         self._paused_until: datetime | None = None
 
     def resume(self) -> None:
@@ -65,12 +66,21 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
             # Ogni login scollega l'app: rientra solo all'avvio o a pausa finita.
             relogin = self.data is None or self._paused_until is not None
             statuses = await self._read_all(relogin=relogin)
+            if relogin:
+                # I programmi si modificano dall'app: rilegge dopo ogni suo uso.
+                await self._read_programs()
         except VemerSessionLostError:
             _LOGGER.info("App Vemer in uso: letture sospese per %s", APP_PAUSE)
             self._paused_until = now + APP_PAUSE
             return self.data
         self._paused_until = None
         return statuses
+
+    async def _read_programs(self) -> None:
+        try:
+            self.programs = await self.client.get_programs()
+        except VemerError as err:
+            _LOGGER.warning("Programmi non leggibili: %s", err)
 
     async def _read_all(self, *, relogin: bool) -> dict[int, Json]:
         statuses: dict[int, Json] = {}

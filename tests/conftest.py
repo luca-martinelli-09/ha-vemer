@@ -44,6 +44,11 @@ class FakeVemer:
         self.http_status = 200
         self.errors = {}
         self.statuses = {1: dict(STATUS)}
+        self.programs = [
+            {"id": 5, "deDescrizione": "Lavoro", "flSummer": False},
+            {"id": 7, "deDescrizione": "Vacanza", "flSummer": False},
+            {"id": 8, "deDescrizione": "Estate", "flSummer": True},
+        ]
 
     @property
     def token(self):
@@ -70,6 +75,15 @@ class FakeVemer:
             return {"StatusCode": 0, "idUtente": 42, "tokenGUID": self.token}
         if data["tokenGUID"] != self.token:
             return {"StatusCode": 11}
+        if name == "GetUserPrograms":
+            code = self.errors.get(name, 0)
+            return {"StatusCode": code, "Programs": self.programs}
+        if name == "GetUserProgram":
+            program = next(p for p in self.programs if p["id"] == data["idProgramma"])
+            slot = {"cdGiorno": 1, "vlOra": 6, "vlOffset": 0, "cdTSetPoint": "T2"}
+            return {"StatusCode": 0, "Program": program | {"Details": [slot]}}
+        if name == "GetAdvancedSettings":
+            return {"StatusCode": 0, "vlTWinterT2": 18.5, "deEmailAllarme": USER}
         if name == "GetMithosListV3":
             devices = [{"Id": i, "deDescrizione": f"Casa {i}"} for i in self.statuses]
             return {"StatusCode": 0, "List": [{"Id": 0, "List": devices}]}

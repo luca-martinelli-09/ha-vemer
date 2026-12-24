@@ -22,8 +22,10 @@ Un nuovo termostato aggiunto all'account compare dopo aver ricaricato l'integraz
 ## Verifica in sola lettura
 
 ```bash
-python3 tools/leggi_stato.py
+python3 tools/read_status.py
 ```
+
+Aggiungi `programs` per leggere i programmi settimanali.
 
 Chiede la password nel terminale e stampa lo stato senza token, nomi o identificativi.
 
@@ -34,3 +36,7 @@ uv sync
 uv run pre-commit install
 uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
 ```
+
+## Marchio
+
+Il nome e l'icona Vemer appartengono a Vemer S.p.A. e non sono coperti dalla licenza MIT.

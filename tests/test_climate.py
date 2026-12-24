@@ -225,3 +225,52 @@ async def test_no_unlock_when_not_locked(hass, vemer, entry):
     await setup(hass, entry)
     await call(hass, "turn_off")
     assert not vemer.sent("Unlock")
+
+
+async def test_programs_of_current_season(hass, vemer, entry):
+    await setup(hass, entry)
+    attributes = hass.states.get(ENTITY).attributes
+    assert attributes["preset_modes"] == ["Lavoro", "Vacanza"]
+    assert attributes["preset_mode"] == "Lavoro"
+
+
+async def test_no_active_program_in_manual(hass, vemer, entry):
+    vemer.statuses[1]["cdStatoUser"] = 2
+    await setup(hass, entry)
+    assert hass.states.get(ENTITY).attributes["preset_mode"] is None
+
+
+async def test_choose_program(hass, vemer, entry):
+    vemer.statuses[1]["cdStatoUser"] = 3
+    await setup(hass, entry)
+    await call(hass, "set_preset_mode", preset_mode="Vacanza")
+    sent = vemer.sent("SetMode")[0]
+    assert (sent["cdStatoMithos"], sent["idProgramma"]) == (1, 7)
+
+
+async def test_programs_with_same_name_stay_distinct(hass, vemer, entry):
+    vemer.programs[1]["deDescrizione"] = "Lavoro"
+    await setup(hass, entry)
+    await call(hass, "set_preset_mode", preset_mode="Lavoro (7)")
+    assert vemer.sent("SetMode")[0]["idProgramma"] == 7
+
+
+async def test_thermostat_works_without_programs(hass, vemer, entry):
+    vemer.errors["GetUserPrograms"] = 5
+    await setup(hass, entry)
+    state = hass.states.get(ENTITY)
+    assert state.state == "auto"
+    assert "preset_modes" not in state.attributes
+
+
+async def test_programs_reload_after_app_use(hass, vemer, entry, freezer):
+    await setup(hass, entry)
+    await refresh(hass, entry)
+    assert len(vemer.sent("GetUserPrograms")) == 1
+
+    vemer.expire()
+    vemer.programs[0]["deDescrizione"] = "Ufficio"
+    await refresh(hass, entry)
+    freezer.tick(timedelta(minutes=16))
+    await refresh(hass, entry)
+    assert hass.states.get(ENTITY).attributes["preset_mode"] == "Ufficio"

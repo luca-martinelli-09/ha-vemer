@@ -62,6 +62,11 @@ class VemerClient:
         """Legge lo stato di un termostato."""
         return await self._call("GetStatus", relogin=relogin, idMithos=device_id)
 
+    async def get_programs(self) -> list[Json]:
+        """Restituisce i programmi settimanali dell'account."""
+        reply = await self._call("GetUserPrograms", service="Program")
+        return reply.get("Programs") or []
+
     async def unlock(self, device_id: int) -> None:
         """Annulla la modifica fatta dal pannello."""
         await self._call("Unlock", idMithos=device_id)
@@ -98,9 +103,14 @@ class VemerClient:
         return int(reply["idUtente"])
 
     async def _call(
-        self, operation: str, *, relogin: bool = True, **params: Any
+        self,
+        operation: str,
+        *,
+        service: str = "Mithos",
+        relogin: bool = True,
+        **params: Any,
     ) -> Json:
-        path = f"Mithos/{operation}"
+        path = f"{service}/{operation}"
         async with self._lock:
             if not self._auth:
                 await self._login()
