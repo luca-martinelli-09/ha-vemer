@@ -4,6 +4,12 @@ get_programs:
       integration: vemer
       domain: climate
 
+refresh:
+  target:
+    entity:
+      integration: vemer
+      domain: climate
+
 save_program:
   target:
     entity:

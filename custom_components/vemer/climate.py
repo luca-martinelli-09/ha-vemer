@@ -187,6 +187,10 @@ class VemerClimate(VemerEntity, ClimateEntity):
             self.coordinator.client.set_program, self._programs[preset_mode]
         )
 
+    async def async_reload(self) -> None:
+        """Rilegge subito tutto da Vemer."""
+        await self.coordinator.reload()
+
     async def async_get_programs(self) -> Json:
         """Restituisce i programmi della stagione, dagli ultimi dati letti."""
         settings = self.coordinator.settings.get(self._device_id, {})

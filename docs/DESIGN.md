@@ -11,7 +11,8 @@
 - Modalità: spento, auto (ultimo programma della stagione), manuale (caldo o freddo secondo la stagione del termostato).
 - Cambiare temperatura porta in manuale. Lettura ogni 60 secondi.
 - Se un altro login chiude la sessione, le letture si fermano 15 minuti per non scollegare
-  l'app; un comando riapre subito la sessione.
+  l'app; un comando riapre subito la sessione. `vemer.refresh`, anche dalla scheda, rilegge
+  subito tutto.
 - Menu dei programmi della stagione attuale; riletti all'avvio e dopo ogni uso dell'app.
 - Griglia per modificare i programmi creati dall'utente; i predefiniti sono in sola lettura.
   La scheda usa i dati già letti, così aprirla non scollega l'app.
@@ -56,13 +57,8 @@
   giorno compreso, anche mentre il termostato è in ritardo.
 - `dtLastCommunicationUTC` è `AAAA-MM-GG HH:MM:SS`; `WiFiFieldStrength` è in dBm (-64).
 - Sincronizzazione osservata ogni ora (l'app mostra ultima 00:16, prossima 1:16).
-
-## Ancora da verificare
-1. `CreateUserProgram`: inviamo `id` 0, la documentazione non dice quale valore usare.
-2. `SetSeason`: quale programma parte se quello in corso è dell'altra stagione.
-3. `DeleteUserProgram`.
-4. `SetMode` con `vlMinutiManuale`: supponiamo che siano minuti.
-5. `SaveHolidayFlutter` e `DeleteHolidayFlutter`: inviamo le date nel formato letto.
+- Provati dall'utente con la 0.4.0: `CreateUserProgram` con `id` 0, `DeleteUserProgram`,
+  `SetSeason`, `SetMode` con `vlMinutiManuale`, `SaveHolidayFlutter` e `DeleteHolidayFlutter`.
 
 ## Piano
 1. `tools/read_status.py`: sola lettura, verifica le ipotesi.

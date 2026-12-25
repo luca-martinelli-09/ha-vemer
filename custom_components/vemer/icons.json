@@ -29,6 +29,9 @@
     },
     "set_manual": {
       "service": "mdi:timer-outline"
+    },
+    "refresh": {
+      "service": "mdi:refresh"
     }
   }
 }

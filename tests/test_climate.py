@@ -5,6 +5,8 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
 from probatio import Invalid
 
+from custom_components.vemer.api import VemerConnectionError
+
 ENTITY = "climate.casa_1"
 
 
@@ -275,6 +277,42 @@ async def test_programs_reload_after_app_use(hass, vemer, entry, freezer):
     freezer.tick(timedelta(minutes=16))
     await refresh(hass, entry)
     assert hass.states.get(ENTITY).attributes["preset_mode"] == "Ufficio"
+
+
+async def reload(hass):
+    await hass.services.async_call(
+        "vemer", "refresh", {"entity_id": ENTITY}, blocking=True
+    )
+
+
+async def test_refresh_ends_pause_and_rereads_everything(hass, vemer, entry):
+    await setup(hass, entry)
+    vemer.expire()
+    await refresh(hass, entry)
+    vemer.programs[0]["deDescrizione"] = "Ufficio"
+    vemer.statuses[1]["vlTInterna"] = 22.0
+    vemer.holidays = []
+
+    await reload(hass)
+    state = hass.states.get(ENTITY)
+    assert state.attributes["preset_mode"] == "Ufficio"
+    assert state.attributes["current_temperature"] == 22.0
+    assert entry.runtime_data.holidays == {1: []}
+
+    calls = len(vemer.calls)
+    await refresh(hass, entry)
+    assert len(vemer.calls) > calls
+
+
+async def test_refresh_reports_failure(hass, vemer, entry, monkeypatch):
+    await setup(hass, entry)
+
+    async def fail(*args, **kwargs):
+        raise VemerConnectionError("Vemer non raggiungibile")
+
+    monkeypatch.setattr(entry.runtime_data.client, "get_status", fail)
+    with pytest.raises(HomeAssistantError, match="non raggiungibile"):
+        await reload(hass)
 
 
 async def set_manual(hass, duration):

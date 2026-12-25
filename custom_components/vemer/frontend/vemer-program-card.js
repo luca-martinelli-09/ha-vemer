@@ -15,7 +15,7 @@ const STRINGS = {
     title: "Programma settimanale",
     program: "Programma",
     active: "in uso",
-    now: "in uso adesso",
+    now: "ora corrente",
     season: "Stagione",
     level: "Livello da applicare",
     hint: "Scegli un livello e trascina sulle ore.",
@@ -23,6 +23,8 @@ const STRINGS = {
     readOnly: "I programmi predefiniti sono in sola lettura.",
     copy: "Duplica",
     new: "Nuovo",
+    refresh: "Rileggi da Vemer",
+    refreshed: "Dati aggiornati.",
     newTitle: "Nuovo programma",
     newText: "Parte dagli orari mostrati ora, poi puoi modificarli.",
     newName: "Nome",
@@ -51,7 +53,7 @@ const STRINGS = {
     title: "Weekly program",
     program: "Program",
     active: "in use",
-    now: "in use now",
+    now: "current hour",
     season: "Season",
     level: "Level to apply",
     hint: "Pick a level and drag over the hours.",
@@ -59,6 +61,8 @@ const STRINGS = {
     readOnly: "Default programs are read-only.",
     copy: "Duplicate",
     new: "New",
+    refresh: "Reload from Vemer",
+    refreshed: "Data updated.",
     newTitle: "New program",
     newText: "It starts from the schedule shown now, then you can edit it.",
     newName: "Name",
@@ -94,7 +98,8 @@ const STYLE = `
   }
   [hidden] { display: none !important; }
   .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px 0; }
-  h2 { margin: 0; font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); }
+  h2 { margin: 0; flex: 1; font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); }
+  .refresh { --ha-icon-button-size: 36px; }
   .body { container-type: inline-size; display: grid; gap: 16px; padding: 12px 16px 16px; }
   ha-control-select { --control-select-thickness: 40px; --control-select-border-radius: var(--ha-border-radius-lg, 12px); }
   .content { display: grid; gap: 16px; }
@@ -316,7 +321,7 @@ class VemerProgramCard extends HTMLElement {
     try {
       await action();
       await this.#load();
-      this.#notify(this.#text(doneKey));
+      if (!this.#error) this.#notify(this.#text(doneKey));
     } catch (error) {
       // Prefisso aggiunto da Home Assistant, sempre in inglese.
       message = error.message.replace(/^Validation error: /, "");
@@ -479,6 +484,7 @@ class VemerProgramCard extends HTMLElement {
       <ha-card>
         <div class="header">
           <h2></h2>
+          <ha-icon-button class="refresh"><ha-icon icon="mdi:refresh"></ha-icon></ha-icon-button>
           <ha-button class="new" appearance="plain" size="s">
             <ha-icon slot="start" icon="mdi:plus"></ha-icon><span></span>
           </ha-button>
@@ -511,6 +517,7 @@ class VemerProgramCard extends HTMLElement {
     const $ = (selector) => root.querySelector(selector);
     $("h2").textContent = this.#text("title");
     $(".new span").textContent = this.#text("new");
+    $(".refresh").label = this.#text("refresh");
     $(".read-only span").textContent = this.#text("readOnly");
     $(".copy").textContent = this.#text("copy");
     $(".empty").textContent = this.#text("empty");
@@ -549,6 +556,9 @@ class VemerProgramCard extends HTMLElement {
       );
       this.#update();
     });
+    $(".refresh").addEventListener("click", () =>
+      this.#run(() => this.#call("refresh", {}), "refreshed"),
+    );
     $(".new").addEventListener("click", () => this.#create());
     $(".copy").addEventListener("click", () => this.#create());
     $(".delete").addEventListener("click", () => this.#delete());
@@ -687,6 +697,7 @@ class VemerProgramCard extends HTMLElement {
     $(".actions").hidden = !this.#dirty;
     $(".save").loading = this.#busy;
     $(".cancel").disabled = this.#busy;
+    $(".refresh").disabled = this.#dirty || this.#busy;
     for (const button of [$(".new"), $(".copy")]) {
       button.disabled = !ready || !this.#helpers || this.#dirty || this.#busy;
     }
@@ -752,7 +763,7 @@ class VemerProgramCard extends HTMLElement {
     this.#markNow();
   }
 
-  /** Evidenzia l'ora corrente; la casella solo se il programma è in corso. */
+  /** Evidenzia l'ora corrente, qualunque sia il programma mostrato. */
   #markNow() {
     const now = new Date().toLocaleString("en-GB", {
       timeZone: this.#hass.config.time_zone,
@@ -770,9 +781,8 @@ class VemerProgramCard extends HTMLElement {
     for (const [index, label] of root.querySelectorAll(".hour").entries()) {
       label.classList.toggle("current", index === hour);
     }
-    const running = this.#isRunning(this.#programId);
     for (const [index, cell] of this.#cells.entries()) {
-      const current = running && index === day * HOURS + hour;
+      const current = index === day * HOURS + hour;
       cell.classList.toggle("now", current);
       cell.ariaDescription = current ? this.#text("now") : null;
     }

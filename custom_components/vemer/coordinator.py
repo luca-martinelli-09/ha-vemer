@@ -5,7 +5,7 @@ from datetime import date, datetime
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -50,6 +50,14 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
     def resume(self) -> None:
         """Termina la pausa: un comando ha riaperto la sessione."""
         self._paused_until = None
+
+    async def reload(self) -> None:
+        """Rilegge subito tutto, anche in pausa: se serve scollega l'app."""
+        # Una pausa già scaduta fa rientrare e rileggere programmi e vacanze.
+        self._paused_until = dt_util.utcnow()
+        await self.async_refresh()
+        if not self.last_update_success:
+            raise HomeAssistantError(str(self.last_exception))
 
     async def _async_setup(self) -> None:
         try:

@@ -29,9 +29,7 @@ Integrazione **non ufficiale**: usa il cloud Vemer, con lo stesso account dell'a
 - 📶 Controllare ultima comunicazione, segnale Wi-Fi e firmware.
 
 > [!NOTE]
-> Letture, comandi, salvataggio dei programmi e di T1-T3 sono verificati su un termostato
-> reale (firmware 3.3). Creazione ed eliminazione dei programmi, cambio di stagione, manuale a
-> tempo e modifica delle vacanze sono provati solo con un'API simulata.
+> Tutte le funzioni sono verificate su un termostato reale (firmware 3.3).
 
 ## 📦 Installazione
 
@@ -62,7 +60,9 @@ In una plancia scegli **Aggiungi scheda → Vemer: programma settimanale**, poi 
 
 Da tastiera usa le frecce per muoverti e `1`, `2`, `3` per il livello.
 
-- 📍 La casella bordata è l'ora in corso, se il programma mostrato è quello attivo.
+- 🔄 Il pulsante in alto rilegge subito tutto da Vemer, per esempio dopo una modifica dall'app.
+- 📍 La casella bordata è l'ora corrente. Il programma che il termostato sta seguendo ha
+  accanto **(in uso)**: in manuale o da spento non lo ha nessuno.
 - ➕ **Nuovo** crea un programma partendo dagli orari mostrati. Per usarlo, sceglilo nella
   scheda del termostato alla voce **Preimpostato**.
 - 🗑️ **Elimina** cancella il programma anche dall'account Vemer. Non si può eliminare quello in
@@ -95,6 +95,7 @@ Ogni termostato ha un calendario **Vacanze** nella pagina **Calendario** di Home
 | Azione | Cosa fa |
 |---|---|
 | `vemer.get_programs` | Restituisce programmi, orari e temperature della stagione |
+| `vemer.refresh` | Rilegge subito stato, programmi e vacanze |
 | `vemer.create_program` | Crea un programma nella stagione in corso, senza avviarlo |
 | `vemer.save_program` | Sostituisce gli orari di un programma creato da te |
 | `vemer.delete_program` | Elimina un programma creato da te che non è in uso |
@@ -133,7 +134,8 @@ La stagione si cambia con l'entità **Stagione** del termostato e l'azione
 
 Vemer ammette **una sola sessione per account**: quando accede Home Assistant l'app viene
 scollegata, e viceversa. Quando apri l'app, Home Assistant sospende le letture per 15 minuti
-e mostra gli ultimi dati. Un comando dato da Home Assistant scollega subito l'app.
+e mostra gli ultimi dati. Per non aspettare usa il pulsante 🔄 della scheda dei programmi o
+`vemer.refresh`. Come ogni comando dato da Home Assistant, scollega subito l'app.
 
 Il termostato non riceve i comandi all'istante: possono servire diversi minuti. Si sincronizza
 da solo circa ogni ora, quindi risulta non disponibile solo dopo 3 ore di silenzio. Il sensore

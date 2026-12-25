@@ -108,6 +108,10 @@
           "description": "How long manual mode lasts."
         }
       }
+    },
+    "refresh": {
+      "name": "Reload from Vemer",
+      "description": "Reads status, programs and holidays right away. Signs out the Vemer app if it is in use."
     }
   },
   "entity": {

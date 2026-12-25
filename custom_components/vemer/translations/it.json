@@ -108,6 +108,10 @@
           "description": "Quanto dura il manuale."
         }
       }
+    },
+    "refresh": {
+      "name": "Rileggi da Vemer",
+      "description": "Rilegge subito stato, programmi e vacanze. Se l'app Vemer è in uso, la scollega."
     }
   },
   "entity": {

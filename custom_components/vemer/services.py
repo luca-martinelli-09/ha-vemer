@@ -39,6 +39,14 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async_register_platform_entity_service(
         hass,
         DOMAIN,
+        "refresh",
+        entity_domain=CLIMATE_DOMAIN,
+        schema=None,
+        func="async_reload",
+    )
+    async_register_platform_entity_service(
+        hass,
+        DOMAIN,
         "save_program",
         entity_domain=CLIMATE_DOMAIN,
         schema={

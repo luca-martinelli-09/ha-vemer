@@ -2,6 +2,12 @@
 
 Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.5.0
+
+- 🔄 Pulsante nella scheda dei programmi e azione `vemer.refresh` per rileggere subito da Vemer,
+  senza aspettare i 15 minuti di pausa dopo l'uso dell'app.
+- 📍 L'ora corrente è bordata nella griglia anche in manuale, da spento e negli altri programmi.
+
 ## 0.4.0
 
 - 🎨 Scheda ridisegnata con i componenti di Home Assistant, con le fasce orarie e le loro
