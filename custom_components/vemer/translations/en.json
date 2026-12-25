@@ -70,6 +70,68 @@
           "description": "If set, saves only if T1-T3 have not changed."
         }
       }
+    },
+    "create_program": {
+      "name": "Create program",
+      "description": "Creates a program for the current season, without starting it. Returns its id.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "Name of the new program."
+        },
+        "week": {
+          "name": "Week",
+          "description": "Seven days from Monday, each with 24 levels: T1, T2 or T3."
+        }
+      }
+    },
+    "delete_program": {
+      "name": "Delete a program",
+      "description": "Deletes a program you created. It cannot be the one in use.",
+      "fields": {
+        "program_id": {
+          "name": "Program",
+          "description": "Id returned by the get programs action."
+        }
+      }
+    },
+    "set_manual": {
+      "name": "Timed manual",
+      "description": "Holds a temperature for the given time, up to 24 hours.",
+      "fields": {
+        "temperature": {
+          "name": "Temperature",
+          "description": "Temperature to hold."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long manual mode lasts."
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "season": {
+        "name": "Season",
+        "state": {
+          "winter": "Winter",
+          "summer": "Summer"
+        }
+      }
+    },
+    "sensor": {
+      "last_communication": {
+        "name": "Last communication"
+      },
+      "wifi_signal": {
+        "name": "Wi-Fi signal"
+      }
+    },
+    "calendar": {
+      "holidays": {
+        "name": "Holidays"
+      }
     }
   }
 }

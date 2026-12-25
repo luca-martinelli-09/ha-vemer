@@ -1,5 +1,7 @@
 """Azioni per leggere e modificare i programmi."""
 
+from datetime import timedelta
+
 import probatio
 from homeassistant.components.climate.const import DOMAIN as CLIMATE_DOMAIN
 from homeassistant.core import HomeAssistant, SupportsResponse, callback
@@ -14,6 +16,11 @@ WEEK_SCHEMA = probatio.All([DAY_SCHEMA], probatio.Length(min=DAYS, max=DAYS))
 
 TEMPERATURE_SCHEMA = probatio.All(
     probatio.Coerce(float), probatio.Range(min=MIN_TEMP, max=MAX_TEMP)
+)
+
+MANUAL_DURATION_SCHEMA = probatio.All(
+    cv.time_period,
+    probatio.Range(min=timedelta(minutes=1), max=timedelta(hours=24)),
 )
 
 
@@ -40,6 +47,39 @@ def async_setup_services(hass: HomeAssistant) -> None:
             probatio.Optional("expected_week"): WEEK_SCHEMA,
         },
         func="async_save_program",
+    )
+    async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "create_program",
+        entity_domain=CLIMATE_DOMAIN,
+        schema={
+            probatio.Required("name"): probatio.All(
+                cv.string, probatio.Strip, probatio.Length(min=1)
+            ),
+            probatio.Required("week"): WEEK_SCHEMA,
+        },
+        func="async_create_program",
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "delete_program",
+        entity_domain=CLIMATE_DOMAIN,
+        schema={probatio.Required("program_id"): cv.positive_int},
+        func="async_delete_program",
+    )
+    async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        "set_manual",
+        entity_domain=CLIMATE_DOMAIN,
+        schema={
+            probatio.Required("temperature"): TEMPERATURE_SCHEMA,
+            probatio.Required("duration"): MANUAL_DURATION_SCHEMA,
+        },
+        func="async_set_manual",
     )
     async_register_platform_entity_service(
         hass,

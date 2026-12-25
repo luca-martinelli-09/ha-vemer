@@ -16,7 +16,12 @@ from .const import DOMAIN
 from .coordinator import VemerConfigEntry, VemerCoordinator
 from .services import async_setup_services
 
-PLATFORMS = [Platform.CLIMATE]
+PLATFORMS = [
+    Platform.CALENDAR,
+    Platform.CLIMATE,
+    Platform.SELECT,
+    Platform.SENSOR,
+]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CARD_FILE = Path(__file__).parent / "frontend" / "vemer-program-card.js"

@@ -2,6 +2,22 @@
 
 Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.4.0
+
+- 🎨 Scheda ridisegnata con i componenti di Home Assistant, con le fasce orarie e le loro
+  temperature.
+- 📍 Ora e giorno correnti evidenziati, e la casella in uso quando il programma è attivo.
+- ➕ Creazione di un programma, anche come copia di uno predefinito, e azione
+  `vemer.create_program`.
+- ☀️ Cambio di stagione dalla scheda o con la nuova entità **Stagione**.
+- 🗑️ Eliminazione dei programmi dalla scheda o con `vemer.delete_program`.
+- 🌴 Calendario **Vacanze** per ogni termostato.
+- ⏱️ Azione `vemer.set_manual` per una temperatura a tempo.
+- 📶 Sensori **Ultima comunicazione** e **Segnale Wi-Fi**, e firmware nella pagina del
+  dispositivo.
+- 🐛 Il termostato non risulta più non disponibile tra una sincronizzazione oraria e l'altra.
+- 🐛 La scheda non dà più errore quando si carica prima di Home Assistant.
+
 ## 0.3.0
 
 - 🗓️ Scheda **Vemer: programma settimanale** per modificare gli orari dei programmi.

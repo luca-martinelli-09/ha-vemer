@@ -3,6 +3,7 @@ from datetime import timedelta
 import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
+from probatio import Invalid
 
 ENTITY = "climate.casa_1"
 
@@ -274,3 +275,30 @@ async def test_programs_reload_after_app_use(hass, vemer, entry, freezer):
     freezer.tick(timedelta(minutes=16))
     await refresh(hass, entry)
     assert hass.states.get(ENTITY).attributes["preset_mode"] == "Ufficio"
+
+
+async def set_manual(hass, duration):
+    await hass.services.async_call(
+        "vemer",
+        "set_manual",
+        {"entity_id": ENTITY, "temperature": 20.5, "duration": duration},
+        blocking=True,
+    )
+
+
+async def test_timed_manual(hass, vemer, entry):
+    vemer.statuses[1]["flFunzionamentoLocaleUser"] = True
+    await setup(hass, entry)
+    await set_manual(hass, {"hours": 1, "minutes": 30})
+    assert vemer.sent("Unlock")
+    sent = vemer.sent("SetMode")[0]
+    assert (sent["cdStatoMithos"], sent["vlTManuale"]) == (2, 20.5)
+    assert sent["vlMinutiManuale"] == 90
+
+
+@pytest.mark.parametrize("duration", [{"seconds": 30}, {"minutes": -5}, {"hours": 25}])
+async def test_timed_manual_refuses_bad_duration(hass, vemer, entry, duration):
+    await setup(hass, entry)
+    with pytest.raises(Invalid):
+        await set_manual(hass, duration)
+    assert not vemer.sent("SetMode")

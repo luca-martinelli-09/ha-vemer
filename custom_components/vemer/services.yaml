@@ -24,6 +24,56 @@ save_program:
       selector:
         object:
 
+create_program:
+  target:
+    entity:
+      integration: vemer
+      domain: climate
+  fields:
+    name:
+      required: true
+      selector:
+        text:
+    week:
+      required: true
+      selector:
+        object:
+
+delete_program:
+  target:
+    entity:
+      integration: vemer
+      domain: climate
+  fields:
+    program_id:
+      required: true
+      selector:
+        number:
+          min: 1
+          mode: box
+
+set_manual:
+  target:
+    entity:
+      integration: vemer
+      domain: climate
+  fields:
+    temperature:
+      required: true
+      selector:
+        number:
+          min: 5
+          max: 35
+          step: 0.1
+          mode: box
+          unit_of_measurement: "°C"
+    duration:
+      required: true
+      default:
+        hours: 2
+      selector:
+        duration:
+
 set_temperatures:
   target:
     entity:

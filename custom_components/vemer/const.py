@@ -10,6 +10,11 @@ SCAN_INTERVAL = timedelta(seconds=60)
 MIN_TEMP = 5
 MAX_TEMP = 35
 
+WIFI_FIELD = "WiFiFieldStrength"
+
+# Si sincronizza circa ogni ora, ma Vemer lo dà in ritardo già dopo 30 minuti.
+OFFLINE_AFTER = timedelta(hours=3)
+
 APP_PAUSE = timedelta(minutes=15)
 
 STATUS_OK = 0

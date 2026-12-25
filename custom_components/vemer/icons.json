@@ -1,4 +1,16 @@
 {
+  "entity": {
+    "select": {
+      "season": {
+        "default": "mdi:sun-snowflake-variant"
+      }
+    },
+    "calendar": {
+      "holidays": {
+        "default": "mdi:palm-tree"
+      }
+    }
+  },
   "services": {
     "get_programs": {
       "service": "mdi:calendar-clock"
@@ -8,6 +20,15 @@
     },
     "set_temperatures": {
       "service": "mdi:thermometer-lines"
+    },
+    "create_program": {
+      "service": "mdi:calendar-plus"
+    },
+    "delete_program": {
+      "service": "mdi:calendar-remove"
+    },
+    "set_manual": {
+      "service": "mdi:timer-outline"
     }
   }
 }

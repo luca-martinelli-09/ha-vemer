@@ -1,6 +1,7 @@
 """Client dell'API cloud Vemer."""
 
 import asyncio
+from datetime import date
 from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
@@ -11,6 +12,7 @@ from .const import (
     REQUEST_TIMEOUT,
     STATUS_INVALID_SESSION,
     STATUS_OK,
+    WIFI_FIELD,
     Mode,
 )
 
@@ -75,6 +77,12 @@ class VemerClient:
         """Legge lo stato di un termostato."""
         return await self._call("GetStatus", relogin=relogin, idMithos=device_id)
 
+    async def get_wifi_signal(self, device_id: int) -> int | None:
+        """Legge il segnale Wi-Fi, in dBm, senza riaprire una sessione persa."""
+        reply = await self._call("GetMithosSettings", relogin=False, idMithos=device_id)
+        signal: int | None = reply.get(WIFI_FIELD)
+        return signal
+
     async def get_programs(self) -> list[Json]:
         """Restituisce i programmi settimanali dell'account."""
         reply = await self._call("GetUserPrograms", service="Program")
@@ -94,6 +102,17 @@ class VemerClient:
         """Sovrascrive un programma."""
         await self._call("SaveUserProgram", service="Program", Program=program)
 
+    async def create_program(self, program: Json) -> int:
+        """Crea un programma e restituisce il suo id."""
+        reply = await self._call(
+            "CreateUserProgram", service="Program", Program=program
+        )
+        return int(reply["idProgramma"])
+
+    async def delete_program(self, program_id: int) -> None:
+        """Elimina un programma dall'account."""
+        await self._call("DeleteUserProgram", service="Program", idProgramma=program_id)
+
     async def get_settings(self, device_id: int) -> Json:
         """Legge le impostazioni avanzate, comprese le temperature T1-T3."""
         return await self._call("GetAdvancedSettings", idMithos=device_id)
@@ -105,6 +124,24 @@ class VemerClient:
             **{k: v for k, v in settings.items() if k not in READ_ONLY_SETTINGS},
         )
 
+    async def get_holidays(self, device_id: int) -> list[date]:
+        """Restituisce i giorni di vacanza, uno per uno."""
+        reply = await self._call(
+            "ViewYearHolidays", service="Holidays", idMithos=device_id
+        )
+        try:
+            return [date.fromisoformat(day) for day in reply.get("Dates") or []]
+        except ValueError as err:
+            raise VemerError(f"Data di vacanza non riconosciuta: {err}") from err
+
+    async def save_holiday(self, device_id: int, first: date, last: date) -> None:
+        """Aggiunge una vacanza; l'ultimo giorno è compreso."""
+        await self._holiday("SaveHolidayFlutter", device_id, first, last)
+
+    async def delete_holiday(self, device_id: int, first: date, last: date) -> None:
+        """Cancella i giorni di vacanza indicati, ultimo compreso."""
+        await self._holiday("DeleteHolidayFlutter", device_id, first, last)
+
     async def unlock(self, device_id: int) -> None:
         """Annulla la modifica fatta dal pannello."""
         await self._call("Unlock", idMithos=device_id)
@@ -112,6 +149,10 @@ class VemerClient:
     async def turn_off(self, device_id: int) -> None:
         """Spegne il termostato."""
         await self._call("SetMithosOff", idMithos=device_id)
+
+    async def set_season(self, device_id: int, summer: bool) -> None:
+        """Passa a estate (raffrescamento) o inverno (riscaldamento)."""
+        await self._call("SetSeason", idMithos=device_id, flSummer=summer)
 
     async def set_program(self, device_id: int, program_id: int) -> None:
         """Avvia un programma settimanale."""
@@ -122,13 +163,28 @@ class VemerClient:
             idProgramma=program_id,
         )
 
-    async def set_manual(self, device_id: int, temperature: float) -> None:
-        """Imposta una temperatura manuale senza scadenza."""
+    async def set_manual(
+        self, device_id: int, temperature: float, minutes: int | None = None
+    ) -> None:
+        """Imposta una temperatura manuale, senza scadenza se mancano i minuti."""
+        expiry: Json = {} if minutes is None else {"vlMinutiManuale": minutes}
         await self._call(
             "SetMode",
             idMithos=device_id,
             cdStatoMithos=Mode.MANUAL,
             vlTManuale=temperature,
+            **expiry,
+        )
+
+    async def _holiday(
+        self, operation: str, device_id: int, first: date, last: date
+    ) -> None:
+        await self._call(
+            operation,
+            service="Holidays",
+            idMithos=device_id,
+            dtVacanzaFrom=first.isoformat(),
+            dtVacanzaTo=last.isoformat(),
         )
 
     async def _login(self) -> int:

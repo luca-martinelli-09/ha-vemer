@@ -1,6 +1,12 @@
+// Home Assistant sostituisce customElements e HTMLElement mentre si avvia: definita
+// prima, la scheda andrebbe persa ("Custom element doesn't exist").
+await customElements.whenDefined("home-assistant");
+
 const LEVELS = ["T1", "T2", "T3"];
 const DAYS = 7;
 const HOURS = 24;
+const MIN_TEMP = 5;
+const MAX_TEMP = 35;
 // Meno del lato più corto di una cella, così il trascinamento non ne salta.
 const DRAG_STEP = 8;
 
@@ -9,16 +15,34 @@ const STRINGS = {
     title: "Programma settimanale",
     program: "Programma",
     active: "in uso",
+    now: "in uso adesso",
+    season: "Stagione",
     level: "Livello da applicare",
-    hint: "Scegli un livello, poi trascina sulle ore. Da tastiera: frecce per muoverti, 1-3 per il livello.",
-    readOnly: "Programma predefinito: sola lettura.",
+    hint: "Scegli un livello e trascina sulle ore.",
+    keyboardHint: "Frecce per muoverti, 1-3 per scegliere il livello dell'ora.",
+    readOnly: "I programmi predefiniti sono in sola lettura.",
+    copy: "Duplica",
+    new: "Nuovo",
+    newTitle: "Nuovo programma",
+    newText: "Parte dagli orari mostrati ora, poi puoi modificarli.",
+    newName: "Nome",
+    create: "Crea",
+    created: "Programma creato.",
+    delete: "Elimina",
+    deleteTitle: "Eliminare il programma?",
+    deleteText:
+      "Verrà eliminato anche dall'account Vemer. Non si può annullare.",
+    deleted: "Programma eliminato.",
+    temperatures: "Temperature",
+    temperaturesHint: "Valgono per tutti i programmi di questa stagione",
+    range: `T1, T2 e T3 devono essere tra ${MIN_TEMP} e ${MAX_TEMP} °C.`,
     save: "Salva",
     cancel: "Annulla",
-    saving: "Salvataggio…",
-    saved: "Programma salvato.",
-    temperatures: "Temperature T1-T3",
-    temperaturesHint: "Valgono per tutti i programmi di questa stagione.",
-    temperaturesSaved: "Temperature salvate.",
+    saved: "Modifiche salvate.",
+    seasonTitle: "Cambiare stagione?",
+    toSummer: "Il termostato passerà a estate e userà il raffrescamento.",
+    toWinter: "Il termostato passerà a inverno e userà il riscaldamento.",
+    change: "Cambia",
     unavailable: "Termostato non disponibile.",
     empty: "Nessun programma da mostrare per questa stagione.",
     cardDescription: "Modifica i programmi settimanali del termostato",
@@ -27,16 +51,34 @@ const STRINGS = {
     title: "Weekly program",
     program: "Program",
     active: "in use",
+    now: "in use now",
+    season: "Season",
     level: "Level to apply",
-    hint: "Pick a level, then drag over the hours. Keyboard: arrows to move, 1-3 for the level.",
-    readOnly: "Default program: read-only.",
+    hint: "Pick a level and drag over the hours.",
+    keyboardHint: "Arrows to move, 1-3 to set the level of the hour.",
+    readOnly: "Default programs are read-only.",
+    copy: "Duplicate",
+    new: "New",
+    newTitle: "New program",
+    newText: "It starts from the schedule shown now, then you can edit it.",
+    newName: "Name",
+    create: "Create",
+    created: "Program created.",
+    delete: "Delete",
+    deleteTitle: "Delete the program?",
+    deleteText:
+      "It will be deleted from the Vemer account too. This cannot be undone.",
+    deleted: "Program deleted.",
+    temperatures: "Temperatures",
+    temperaturesHint: "They apply to every program of this season",
+    range: `T1, T2 and T3 must be between ${MIN_TEMP} and ${MAX_TEMP} °C.`,
     save: "Save",
     cancel: "Cancel",
-    saving: "Saving…",
-    saved: "Program saved.",
-    temperatures: "T1-T3 temperatures",
-    temperaturesHint: "They apply to every program of this season.",
-    temperaturesSaved: "Temperatures saved.",
+    saved: "Changes saved.",
+    seasonTitle: "Change season?",
+    toSummer: "The thermostat will switch to summer and use cooling.",
+    toWinter: "The thermostat will switch to winter and use heating.",
+    change: "Change",
     unavailable: "Thermostat unavailable.",
     empty: "No programs to show for this season.",
     cardDescription: "Edit the weekly programs of the thermostat",
@@ -44,75 +86,99 @@ const STRINGS = {
 };
 
 const STYLE = `
-  :host { display: block; }
-  .body { container-type: inline-size; padding: 0 16px 16px; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+  :host {
+    --t1-color: var(--light-blue-color, #03a9f4);
+    --t2-color: var(--amber-color, #ffc107);
+    --t3-color: var(--deep-orange-color, #ff6f22);
+    display: block;
+  }
   [hidden] { display: none !important; }
-  select, button.action {
-    font: inherit; min-height: 40px; padding: 0 12px; border-radius: 8px;
-    color: var(--primary-text-color); background: var(--card-background-color);
-    border: 1px solid var(--divider-color);
+  .header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 16px 0; }
+  h2 { margin: 0; font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); }
+  .body { container-type: inline-size; display: grid; gap: 16px; padding: 12px 16px 16px; }
+  ha-control-select { --control-select-thickness: 40px; --control-select-border-radius: var(--ha-border-radius-lg, 12px); }
+  .content { display: grid; gap: 16px; }
+  .grid {
+    display: grid; row-gap: 4px; user-select: none;
+    grid-template-columns: auto repeat(24, minmax(0, 1fr));
   }
-  button.action { cursor: pointer; }
-  button.primary { color: var(--text-primary-color); background: var(--primary-color); border-color: var(--primary-color); }
-  :disabled { opacity: 0.5; cursor: default; }
-  fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  legend { padding: 0; margin-bottom: 4px; color: var(--secondary-text-color); }
-  fieldset label { position: relative; cursor: pointer; }
-  fieldset input { position: absolute; opacity: 0; }
-  fieldset span { display: block; padding: 8px 12px; border-radius: 8px; color: #111; border: 2px solid transparent; }
-  fieldset input:checked + span { border-color: var(--primary-text-color); font-weight: 600; }
-  [data-level="T1"] { background: #a5cdf5; }
-  [data-level="T2"] { background: #fbd34d; }
-  [data-level="T3"] { background: #f98b3c; }
-  details { margin-bottom: 12px; }
-  summary { cursor: pointer; min-height: 32px; align-content: center; }
-  form label { display: flex; align-items: center; gap: 8px; }
-  input[type="number"] {
-    font: inherit; width: 5em; min-height: 40px; box-sizing: border-box; padding: 0 8px; border-radius: 8px;
-    color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color);
-  }
-  .grid { display: grid; gap: 1px; grid-template-columns: auto repeat(24, minmax(0, 1fr)); user-select: none; }
-  .label { font-size: 11px; color: var(--secondary-text-color); text-align: center; align-self: center; }
+  .label { font-size: var(--ha-font-size-xs, 11px); color: var(--secondary-text-color); align-self: center; }
   .hour { grid-row: 1; grid-column: calc(var(--hour) + 2); }
-  .day { grid-row: calc(var(--day) + 2); grid-column: 1; padding-right: 8px; text-align: left; }
+  .hour.odd:not(.current) { visibility: hidden; }
+  .day { grid-row: calc(var(--day) + 2); grid-column: 1; padding-right: 12px; }
+  .current { color: var(--primary-color); font-weight: var(--ha-font-weight-bold, 700); }
   .cell {
+    --radius: var(--ha-border-radius-md, 8px);
     grid-row: calc(var(--day) + 2); grid-column: calc(var(--hour) + 2);
-    height: 28px; min-width: 0; padding: 0; border: 0; border-radius: 2px;
-    font-family: inherit; font-size: 12px; line-height: 1; color: #111; cursor: pointer; touch-action: none;
+    height: 32px; min-width: 0; margin: 0; padding: 0; border: 0;
+    font-family: inherit; font-size: var(--ha-font-size-s, 12px); line-height: 1;
+    font-weight: var(--ha-font-weight-medium, 500); text-align: left; white-space: nowrap;
+    color: #141414; background: var(--level-color); cursor: pointer; touch-action: none;
+  }
+  .cell[data-level="T1"] { --level-color: var(--t1-color); }
+  .cell[data-level="T2"] { --level-color: var(--t2-color); }
+  .cell[data-level="T3"] { --level-color: var(--t3-color); }
+  .start { position: relative; z-index: 1; margin-left: 1px; padding-left: 6px; border-radius: var(--radius) 0 0 var(--radius); }
+  .end { margin-right: 1px; border-top-right-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+  .start.end { padding: 0; overflow: hidden; text-align: center; }
+  .cell:not(.start) { margin-left: -0.5px; box-shadow: inset 1px 0 rgb(0 0 0 / 12%); }
+  /* Doppio bordo, chiaro e scuro: si vede su tutti i livelli e in entrambi i temi. */
+  .cell.now { position: relative; z-index: 1; overflow: visible; }
+  .cell.now::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    border: 2px solid #141414; border-radius: 6px; outline: 2px solid #fff; outline-offset: -4px;
   }
   .readonly .cell { cursor: default; touch-action: auto; }
-  .cell:focus-visible, select:focus-visible, summary:focus-visible, input[type="number"]:focus-visible, button.action:focus-visible, fieldset input:focus-visible + span {
-    outline: 3px solid var(--primary-color); outline-offset: 1px; z-index: 1;
+  .cell:focus-visible { outline: 2px solid var(--primary-text-color); outline-offset: 1px; z-index: 2; }
+  .footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .hint { margin: 0; color: var(--secondary-text-color); font-size: var(--ha-font-size-s, 12px); }
+  ha-expansion-panel { --expansion-panel-summary-padding: 8px 16px; --expansion-panel-content-padding: 0 16px; }
+  .temperatures { display: block; padding: 16px 0; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  @container (max-width: 760px) {
+    .start.end { font-size: 0; }
   }
-  .note { color: var(--secondary-text-color); margin: 12px 0; font-size: 14px; }
-  .error { color: var(--error-color); }
   /* Su schermi stretti i giorni diventano colonne, così le celle restano toccabili. */
   @container (max-width: 560px) {
-    .grid { --transposed: 1; grid-template-columns: auto repeat(7, minmax(0, 1fr)); }
-    .hour { grid-row: calc(var(--hour) + 2); grid-column: 1; padding-right: 8px; }
-    .day { grid-row: 1; grid-column: calc(var(--day) + 2); padding: 0; text-align: center; }
-    .cell { grid-row: calc(var(--hour) + 2); grid-column: calc(var(--day) + 2); }
+    .grid { --transposed: 1; column-gap: 4px; row-gap: 0; grid-template: auto repeat(24, 26px) / auto repeat(7, minmax(0, 1fr)); }
+    .hour { grid-row: calc(var(--hour) + 2); grid-column: 1; padding-right: 8px; text-align: right; }
+    .day { grid-row: 1; grid-column: calc(var(--day) + 2); padding: 0 0 4px; text-align: center; }
+    .cell { grid-row: calc(var(--hour) + 2); grid-column: calc(var(--day) + 2); height: auto; align-self: stretch; text-align: center; }
+    .start { margin: 1px 0 0; padding: 0; border-radius: var(--radius) var(--radius) 0 0; }
+    .cell:not(.start) { margin: -0.5px 0 0; box-shadow: inset 0 1px rgb(0 0 0 / 12%); }
+    .end:not(.start) { margin: -0.5px 0 1px; border-radius: 0 0 var(--radius) var(--radius); }
+    .start.end { margin: 1px 0; border-radius: var(--radius); font-size: var(--ha-font-size-s, 12px); }
   }
 `;
 
 const copyWeek = (week) => week.map((day) => [...day]);
 
+/** Carica i componenti di Home Assistant, che arrivano solo quando servono. */
+async function loadComponents() {
+  const helpers = await window.loadCardHelpers();
+  const needed = ["ha-form", "ha-expansion-panel", "ha-alert"];
+  if (!needed.every((name) => customElements.get(name))) {
+    helpers.createCardElement({ type: "entities", entities: [] });
+    await customElements.whenDefined("hui-entities-card");
+    await customElements.get("hui-entities-card").getConfigElement();
+  }
+  return helpers;
+}
+
 class VemerProgramCard extends HTMLElement {
   #config;
   #hass;
   #entityKey;
+  #helpers = null;
   #data = null;
   #programId = null;
   #week = null;
+  #temperatures = {};
   #level = "T2";
-  #dirty = false;
-  #temperaturesDirty = false;
-  #expectedTemperatures = null;
+  #weekDirty = false;
   #busy = false;
   #dragPoint = null;
-  #message = "";
-  #failed = false;
+  #error = "";
   #cells = [];
 
   static getConfigForm() {
@@ -142,21 +208,28 @@ class VemerProgramCard extends HTMLElement {
     }
     this.#config = config;
     this.#entityKey = undefined;
-    this.#dirty = false;
-    this.#temperaturesDirty = false;
+    this.#discard();
     if (this.#hass) this.hass = this.#hass;
   }
 
   set hass(hass) {
     this.#hass = hass;
     if (!this.shadowRoot) this.#build();
+    for (const form of this.shadowRoot.querySelectorAll("ha-form")) {
+      form.hass = hass;
+    }
     const state = hass.states[this.#config.entity];
     const { preset_modes, preset_mode } = state?.attributes ?? {};
-    const available = state !== undefined && state.state !== "unavailable";
-    const key = JSON.stringify([available, preset_modes, preset_mode]);
+    const season = hass.states[this.#seasonEntity]?.state;
+    const key = JSON.stringify([
+      state?.state,
+      preset_modes,
+      preset_mode,
+      season,
+    ]);
+    this.#markNow();
     // Le modifiche non salvate hanno la precedenza: ricarica dopo Salva o Annulla.
-    const editing = this.#dirty || this.#temperaturesDirty || this.#busy;
-    if (key === this.#entityKey || editing) return;
+    if (key === this.#entityKey || this.#dirty || this.#busy) return;
     this.#entityKey = key;
     this.#load();
   }
@@ -165,8 +238,24 @@ class VemerProgramCard extends HTMLElement {
     return this.#data?.programs.find(({ id }) => id === this.#programId);
   }
 
+  get #dirty() {
+    return this.#weekDirty || Object.keys(this.#temperatures).length > 0;
+  }
+
   get #editable() {
     return Boolean(this.#program?.editable) && !this.#busy;
+  }
+
+  get #seasonEntity() {
+    const { entities } = this.#hass;
+    const device = entities[this.#config.entity]?.device_id;
+    return Object.values(entities).find(
+      (entry) =>
+        device &&
+        entry.device_id === device &&
+        entry.platform === "vemer" &&
+        entry.entity_id.startsWith("select."),
+    )?.entity_id;
   }
 
   #text(key) {
@@ -185,90 +274,148 @@ class VemerProgramCard extends HTMLElement {
     });
   }
 
+  #discard() {
+    this.#weekDirty = false;
+    this.#temperatures = {};
+  }
+
   async #load() {
     const { entity } = this.#config;
+    this.#error = "";
     try {
       const { response } = await this.#call("get_programs", {}, true);
-      if (entity !== this.#config.entity) return;
-      const data = response?.[entity] ?? null;
-      if (this.#dirty && data) {
-        // Conserva gli orari non salvati e aggiorna solo le temperature.
-        this.#data = { ...this.#data, temperatures: data.temperatures };
-        this.#update();
-        return;
-      }
-      this.#data = data;
-      this.#show(this.#data ? "" : this.#text("unavailable"));
+      if (entity !== this.#config.entity || this.#dirty) return;
+      this.#data = response?.[entity] ?? null;
+      if (!this.#data) this.#error = this.#text("unavailable");
     } catch (error) {
       this.#data = null;
-      this.#show(error.message, true);
+      this.#error = error.message;
     }
     const programs = this.#data?.programs ?? [];
-    if (this.#data && programs.length === 0) this.#show(this.#text("empty"));
     if (!this.#program) {
       const active = programs.find(
         ({ id }) => id === this.#data.active_program_id,
       );
       this.#programId = (active ?? programs[0])?.id ?? null;
     }
-    this.#reset();
+    this.#resetWeek();
   }
 
-  #saveProgram() {
-    const data = {
-      program_id: this.#programId,
-      week: this.#week,
-      expected_week: this.#program.week,
-    };
-    return this.#save("save_program", data, "saved", () => {
-      this.#dirty = false;
-    });
-  }
-
-  #saveTemperatures() {
-    const changed = this.#temperatureInputs.filter(
-      (input) => input.value !== input.defaultValue,
-    );
-    if (!changed.length || !changed.every((input) => input.reportValidity())) {
-      return;
-    }
-    const data = { expected_temperatures: this.#expectedTemperatures };
-    for (const input of changed) data[input.name] = input.valueAsNumber;
-    this.#save("set_temperatures", data, "temperaturesSaved", () => {
-      this.#temperaturesDirty = false;
-    });
-  }
-
-  async #save(service, data, doneKey, onSaved) {
-    this.#busy = true;
-    this.#show(this.#text("saving"));
-    this.#update();
-    try {
-      await this.#call(service, data);
-      onSaved();
-      await this.#load();
-      this.#show(this.#text(doneKey));
-    } catch (error) {
-      this.#show(error.message, true);
-    } finally {
-      this.#busy = false;
-      this.#update();
-    }
-  }
-
-  get #temperatureInputs() {
-    return [...this.shadowRoot.querySelectorAll("form input")];
-  }
-
-  #show(message, failed = false) {
-    this.#message = message;
-    this.#failed = failed;
-  }
-
-  #reset() {
-    this.#dirty = false;
+  #resetWeek() {
+    this.#weekDirty = false;
     this.#week = this.#program ? copyWeek(this.#program.week) : null;
     this.#update();
+  }
+
+  /** Esegue un'azione bloccando la scheda; restituisce false se fallisce. */
+  async #run(action, doneKey) {
+    this.#busy = true;
+    this.#error = "";
+    this.#update();
+    let message = "";
+    try {
+      await action();
+      await this.#load();
+      this.#notify(this.#text(doneKey));
+    } catch (error) {
+      // Prefisso aggiunto da Home Assistant, sempre in inglese.
+      message = error.message.replace(/^Validation error: /, "");
+    }
+    this.#busy = false;
+    if (message) this.#error = message;
+    this.#update();
+  }
+
+  #notify(message) {
+    this.dispatchEvent(
+      new CustomEvent("hass-notification", {
+        detail: { message },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  #save() {
+    const valid = Object.values(this.#temperatures).every(
+      (value) => value >= MIN_TEMP && value <= MAX_TEMP,
+    );
+    if (!valid) {
+      this.#error = this.#text("range");
+      this.#update();
+      return;
+    }
+    this.#run(async () => {
+      if (Object.keys(this.#temperatures).length) {
+        await this.#call("set_temperatures", {
+          ...this.#temperatures,
+          expected_temperatures: this.#data.temperatures,
+        });
+        this.#temperatures = {};
+      }
+      if (this.#weekDirty) {
+        await this.#call("save_program", {
+          program_id: this.#programId,
+          week: this.#week,
+          expected_week: this.#program.week,
+        });
+        this.#weekDirty = false;
+      }
+    }, "saved");
+  }
+
+  async #create() {
+    const name = await this.#helpers.showPromptDialog(this, {
+      title: this.#text("newTitle"),
+      text: this.#text("newText"),
+      inputLabel: this.#text("newName"),
+      confirmText: this.#text("create"),
+    });
+    if (!name?.trim()) return;
+    const week = this.#week ?? Array(DAYS).fill(Array(HOURS).fill("T2"));
+    this.#run(async () => {
+      const { response } = await this.#call(
+        "create_program",
+        { name, week },
+        true,
+      );
+      this.#programId = response[this.#config.entity].program_id;
+    }, "created");
+  }
+
+  async #delete() {
+    const { id, name } = this.#program;
+    const confirmed = await this.#helpers.showConfirmationDialog(this, {
+      title: this.#text("deleteTitle"),
+      text: `${name}. ${this.#text("deleteText")}`,
+      confirmText: this.#text("delete"),
+      destructive: true,
+    });
+    if (!confirmed) return;
+    this.#run(
+      () => this.#call("delete_program", { program_id: id }),
+      "deleted",
+    );
+  }
+
+  async #changeSeason(option) {
+    const confirmed = await this.#helpers.showConfirmationDialog(this, {
+      title: this.#text("seasonTitle"),
+      text: this.#text(option === "summer" ? "toSummer" : "toWinter"),
+      confirmText: this.#text("change"),
+    });
+    if (!confirmed) {
+      this.#update();
+      return;
+    }
+    this.#run(async () => {
+      await this.#hass.callService(
+        "select",
+        "select_option",
+        { option },
+        { entity_id: this.#seasonEntity },
+      );
+    }, "saved");
   }
 
   #paint(cell, level = this.#level) {
@@ -276,8 +423,7 @@ class VemerProgramCard extends HTMLElement {
     const { day, hour } = cell.dataset;
     if (this.#week[day][hour] === level) return;
     this.#week[day][hour] = level;
-    this.#dirty = true;
-    this.#show("");
+    this.#weekDirty = true;
     this.#update();
   }
 
@@ -331,94 +477,95 @@ class VemerProgramCard extends HTMLElement {
     root.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
+        <div class="header">
+          <h2></h2>
+          <ha-button class="new" appearance="plain" size="s">
+            <ha-icon slot="start" icon="mdi:plus"></ha-icon><span></span>
+          </ha-button>
+        </div>
         <div class="body">
+          <ha-alert class="error" alert-type="error" role="alert"></ha-alert>
+          <ha-form class="choices"></ha-form>
+          <ha-alert class="empty" alert-type="info"></ha-alert>
           <div class="content">
-            <div class="row"><label><span class="program-label"></span> <select></select></label></div>
-            <fieldset class="row"><legend></legend></fieldset>
-            <details>
-              <summary></summary>
-              <p class="note temperatures-hint"></p>
-              <form class="row" novalidate>
-                <button class="action primary save-temperatures"></button>
-                <button type="button" class="action cancel-temperatures"></button>
-              </form>
-            </details>
+            <ha-alert class="read-only" alert-type="info">
+              <span></span>
+              <ha-button slot="action" class="copy" appearance="plain" size="s"></ha-button>
+            </ha-alert>
+            <ha-control-select></ha-control-select>
             <div class="grid" role="group"></div>
-            <p class="note hint"></p>
-            <div class="row actions">
-              <button type="button" class="action primary save"></button>
-              <button type="button" class="action cancel"></button>
+            <div class="footer">
+              <p class="hint"></p>
+              <ha-button class="delete" appearance="plain" variant="danger" size="s"></ha-button>
             </div>
           </div>
-          <div class="note message" role="status"></div>
+          <ha-expansion-panel outlined>
+            <ha-form class="temperatures"></ha-form>
+          </ha-expansion-panel>
+          <div class="actions">
+            <ha-button class="cancel" appearance="plain"></ha-button>
+            <ha-button class="save"></ha-button>
+          </div>
         </div>
       </ha-card>`;
     const $ = (selector) => root.querySelector(selector);
-    $("ha-card").header = this.#text("title");
-    $(".program-label").textContent = this.#text("program");
-    $("legend").textContent = this.#text("level");
-    $(".save").textContent = this.#text("save");
+    $("h2").textContent = this.#text("title");
+    $(".new span").textContent = this.#text("new");
+    $(".read-only span").textContent = this.#text("readOnly");
+    $(".copy").textContent = this.#text("copy");
+    $(".empty").textContent = this.#text("empty");
+    $(".delete").textContent = this.#text("delete");
+    $(".hint").textContent = this.#text("hint");
     $(".cancel").textContent = this.#text("cancel");
-    $("summary").textContent = this.#text("temperatures");
-    $(".temperatures-hint").textContent = this.#text("temperaturesHint");
-    $(".save-temperatures").textContent = this.#text("save");
-    $(".cancel-temperatures").textContent = this.#text("cancel");
-
-    for (const level of LEVELS) {
-      const label = document.createElement("label");
-      const input = document.createElement("input");
-      const text = document.createElement("span");
-      Object.assign(input, { type: "radio", name: "level", value: level });
-      input.checked = level === this.#level;
-      input.addEventListener("change", () => {
-        this.#level = level;
-      });
-      text.dataset.level = level;
-      label.append(input, text);
-      $("fieldset").append(label);
-
-      const field = document.createElement("label");
-      const number = document.createElement("input");
-      Object.assign(number, {
-        type: "number",
-        name: level.toLowerCase(),
-        min: 5,
-        max: 35,
-        step: 0.1,
-        required: true,
-      });
-      field.append(level, number, "°C");
-      $(".save-temperatures").before(field);
-    }
-    $("form").addEventListener("input", () => {
-      this.#temperaturesDirty = true;
-      this.#update();
-    });
-    $("form").addEventListener("submit", (event) => {
-      event.preventDefault();
-      this.#saveTemperatures();
-    });
-    $(".cancel-temperatures").addEventListener("click", () => {
-      this.#temperaturesDirty = false;
-      this.#show("");
-      this.#load();
-    });
+    $(".save").textContent = this.#text("save");
+    $("ha-control-select").ariaLabel = this.#text("level");
+    $("ha-expansion-panel").header = this.#text("temperatures");
+    $("ha-expansion-panel").secondary = this.#text("temperaturesHint");
 
     this.#buildGrid($(".grid"));
-    $("select").addEventListener("change", (event) => {
-      this.#programId = Number(event.target.value);
-      this.#show("");
-      this.#reset();
+    $("ha-control-select").addEventListener("value-changed", (event) => {
+      this.#level = event.detail.value;
+      this.#update();
     });
-    $(".save").addEventListener("click", () => this.#saveProgram());
+    $(".choices").computeLabel = ({ name }) => this.#text(name);
+    $(".choices").addEventListener("value-changed", (event) => {
+      const { program, season } = event.detail.value;
+      const current = this.#hass.states[this.#seasonEntity]?.state;
+      if (season && season !== current) {
+        this.#changeSeason(season);
+      } else if (program && Number(program) !== this.#programId) {
+        this.#programId = Number(program);
+        this.#error = "";
+        this.#resetWeek();
+      }
+    });
+    $(".temperatures").computeLabel = ({ name }) => name.toUpperCase();
+    $(".temperatures").addEventListener("value-changed", (event) => {
+      const saved = this.#data.temperatures;
+      this.#temperatures = Object.fromEntries(
+        LEVELS.map((level) => [level, event.detail.value[level.toLowerCase()]])
+          .filter(([level, value]) => value !== saved[level])
+          .map(([level, value]) => [level.toLowerCase(), value]),
+      );
+      this.#update();
+    });
+    $(".new").addEventListener("click", () => this.#create());
+    $(".copy").addEventListener("click", () => this.#create());
+    $(".delete").addEventListener("click", () => this.#delete());
+    $(".save").addEventListener("click", () => this.#save());
     $(".cancel").addEventListener("click", () => {
-      this.#dirty = false;
+      this.#discard();
       this.#load();
+    });
+    loadComponents().then((helpers) => {
+      this.#helpers = helpers;
+      this.#update();
     });
   }
 
   #buildGrid(grid) {
     grid.setAttribute("aria-label", this.#text("title"));
+    grid.setAttribute("aria-description", this.#text("keyboardHint"));
     const addLabel = (kind, index, text) => {
       const label = document.createElement("div");
       label.className = `label ${kind}`;
@@ -426,8 +573,11 @@ class VemerProgramCard extends HTMLElement {
       label.textContent = text;
       label.ariaHidden = "true";
       grid.append(label);
+      return label;
     };
-    for (let hour = 0; hour < HOURS; hour++) addLabel("hour", hour, hour);
+    for (let hour = 0; hour < HOURS; hour++) {
+      addLabel("hour", hour, hour).classList.toggle("odd", hour % 2 === 1);
+    }
     for (let day = 0; day < DAYS; day++) {
       addLabel("day", day, this.#dayName(day, "short"));
       for (let hour = 0; hour < HOURS; hour++) {
@@ -473,56 +623,164 @@ class VemerProgramCard extends HTMLElement {
 
   #temperature(level) {
     const value = this.#data?.temperatures[level];
-    if (value == null) return "";
-    return ` ${value.toLocaleString(this.#hass.language)} °C`;
+    return value == null
+      ? level
+      : `${value.toLocaleString(this.#hass.language)}°`;
+  }
+
+  #choicesSchema() {
+    const disabled = this.#dirty || this.#busy || !this.#helpers;
+    const select = (name, options) => ({
+      name,
+      disabled,
+      required: true,
+      selector: { select: { mode: "dropdown", options } },
+    });
+    const programs = this.#data?.programs ?? [];
+    const fields = [];
+    if (programs.length) {
+      const options = programs.map(({ id, name }) => {
+        const label = this.#isRunning(id)
+          ? `${name} (${this.#text("active")})`
+          : name;
+        return { value: String(id), label };
+      });
+      fields.push(select("program", options));
+    }
+    const season = this.#hass.states[this.#seasonEntity];
+    if (season?.attributes.options) {
+      const options = season.attributes.options.map((value) => ({
+        value,
+        label: this.#hass.formatEntityState(season, value),
+      }));
+      fields.push(select("season", options));
+    }
+    return [{ type: "grid", name: "", schema: fields }];
+  }
+
+  #temperaturesSchema() {
+    const selector = {
+      number: {
+        min: MIN_TEMP,
+        max: MAX_TEMP,
+        step: 0.1,
+        mode: "box",
+        unit_of_measurement: "°C",
+      },
+    };
+    const schema = LEVELS.map((level) => ({
+      name: level.toLowerCase(),
+      selector,
+    }));
+    return [{ type: "grid", name: "", column_min_width: "80px", schema }];
   }
 
   #update() {
     const $ = (selector) => this.shadowRoot.querySelector(selector);
     const program = this.#program;
-    const readOnly = program && !program.editable;
+    const ready = Boolean(this.#data);
+    $(".error").hidden = !this.#error;
+    $(".error").textContent = this.#error;
+    $(".empty").hidden = !ready || Boolean(program);
     $(".content").hidden = !program;
-    $(".message").textContent = this.#message;
-    $(".message").classList.toggle("error", this.#failed);
-    if (!program) return;
+    $("ha-expansion-panel").hidden = !ready;
+    $(".actions").hidden = !this.#dirty;
+    $(".save").loading = this.#busy;
+    $(".cancel").disabled = this.#busy;
+    for (const button of [$(".new"), $(".copy")]) {
+      button.disabled = !ready || !this.#helpers || this.#dirty || this.#busy;
+    }
 
-    $("select").replaceChildren(
-      ...this.#data.programs.map(({ id, name }) => {
-        const active = id === this.#data.active_program_id;
-        const text = active ? `${name} (${this.#text("active")})` : name;
-        return new Option(text, id, false, id === this.#programId);
-      }),
+    $(".choices").schema = this.#choicesSchema();
+    $(".choices").data = {
+      program: program && String(program.id),
+      season: this.#hass.states[this.#seasonEntity]?.state,
+    };
+    if (!ready) return;
+
+    $(".temperatures").schema = this.#temperaturesSchema();
+    $(".temperatures").disabled = this.#busy;
+    $(".temperatures").data = {
+      ...Object.fromEntries(
+        LEVELS.map((level) => [
+          level.toLowerCase(),
+          this.#data.temperatures[level],
+        ]),
+      ),
+      ...this.#temperatures,
+    };
+    if (program) this.#updateGrid(program);
+  }
+
+  #updateGrid(program) {
+    const $ = (selector) => this.shadowRoot.querySelector(selector);
+    const levels = $("ha-control-select");
+    $(".read-only").hidden = program.editable;
+    levels.hidden = !program.editable;
+    $(".footer").hidden = !program.editable;
+    $(".delete").disabled =
+      !this.#helpers ||
+      this.#dirty ||
+      this.#busy ||
+      this.#isRunning(program.id);
+    levels.value = this.#level;
+    levels.disabled = this.#busy;
+    levels.options = LEVELS.map((value) => ({
+      value,
+      label: `${value} · ${this.#temperature(value)}`,
+    }));
+    levels.style.setProperty(
+      "--control-select-color",
+      // Il testo del selettore è bianco: scurisce il colore perché resti leggibile.
+      `color-mix(in srgb, var(--${this.#level.toLowerCase()}-color) 55%, black)`,
     );
-    $("select").disabled = this.#dirty || this.#busy;
-    $("fieldset").hidden = readOnly;
-    $(".actions").hidden = readOnly;
-    $(".hint").textContent = this.#text(readOnly ? "readOnly" : "hint");
     $(".grid").classList.toggle("readonly", !this.#editable);
-    $(".save").disabled = !this.#dirty || this.#busy;
-    $(".cancel").disabled = !this.#dirty || this.#busy;
-    if (!this.#temperaturesDirty) {
-      this.#expectedTemperatures = this.#data.temperatures;
-      for (const input of this.#temperatureInputs) {
-        const value = this.#data.temperatures[input.name.toUpperCase()];
-        input.defaultValue = value ?? "";
-        input.value = input.defaultValue;
-      }
-    }
-    for (const input of this.#temperatureInputs) input.disabled = this.#busy;
-    const idle = !this.#temperaturesDirty || this.#busy;
-    $(".save-temperatures").disabled = idle;
-    $(".cancel-temperatures").disabled = idle;
-    for (const text of this.shadowRoot.querySelectorAll("fieldset span")) {
-      const { level } = text.dataset;
-      text.textContent = `${level}${this.#temperature(level)}`;
-    }
+
     for (const cell of this.#cells) {
-      const { day, hour } = cell.dataset;
-      const level = this.#week[day][hour];
+      const day = Number(cell.dataset.day);
+      const hour = Number(cell.dataset.hour);
+      const levels = this.#week[day];
+      const level = levels[hour];
+      const start = levels[hour - 1] !== level;
       cell.dataset.level = level;
-      cell.textContent = level.slice(1);
-      cell.ariaLabel = `${this.#dayName(Number(day), "long")} ${hour.padStart(2, "0")}:00, ${level}${this.#temperature(level)}`;
+      cell.classList.toggle("start", start);
+      cell.classList.toggle("end", levels[hour + 1] !== level);
+      cell.textContent = start ? this.#temperature(level) : "";
+      const label = `${this.#dayName(day, "long")} ${String(hour).padStart(2, "0")}:00, ${level}, ${this.#temperature(level)}`;
+      cell.ariaLabel = label;
     }
+    this.#markNow();
+  }
+
+  /** Evidenzia l'ora corrente; la casella solo se il programma è in corso. */
+  #markNow() {
+    const now = new Date().toLocaleString("en-GB", {
+      timeZone: this.#hass.config.time_zone,
+      weekday: "short",
+      hour: "2-digit",
+    });
+    const day = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(
+      now.slice(0, 3),
+    );
+    const hour = Number.parseInt(now.match(/\d+/)[0], 10);
+    const root = this.shadowRoot;
+    for (const [index, label] of root.querySelectorAll(".day").entries()) {
+      label.classList.toggle("current", index === day);
+    }
+    for (const [index, label] of root.querySelectorAll(".hour").entries()) {
+      label.classList.toggle("current", index === hour);
+    }
+    const running = this.#isRunning(this.#programId);
+    for (const [index, cell] of this.#cells.entries()) {
+      const current = running && index === day * HOURS + hour;
+      cell.classList.toggle("now", current);
+      cell.ariaDescription = current ? this.#text("now") : null;
+    }
+  }
+
+  #isRunning(programId) {
+    const mode = this.#hass.states[this.#config.entity]?.state;
+    return mode === "auto" && programId === this.#data?.active_program_id;
   }
 }
 

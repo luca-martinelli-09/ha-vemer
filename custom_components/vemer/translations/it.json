@@ -70,6 +70,68 @@
           "description": "Se indicate, salva solo se T1-T3 non sono cambiate."
         }
       }
+    },
+    "create_program": {
+      "name": "Crea un programma",
+      "description": "Crea un programma per la stagione attuale, senza avviarlo. Restituisce il suo id.",
+      "fields": {
+        "name": {
+          "name": "Nome",
+          "description": "Nome del nuovo programma."
+        },
+        "week": {
+          "name": "Settimana",
+          "description": "Sette giorni da lunedì, ognuno con 24 livelli T1, T2 o T3."
+        }
+      }
+    },
+    "delete_program": {
+      "name": "Elimina un programma",
+      "description": "Elimina un programma creato da te. Non può essere quello in uso.",
+      "fields": {
+        "program_id": {
+          "name": "Programma",
+          "description": "Id restituito da Leggi i programmi."
+        }
+      }
+    },
+    "set_manual": {
+      "name": "Manuale a tempo",
+      "description": "Tiene una temperatura per il tempo indicato, al massimo 24 ore.",
+      "fields": {
+        "temperature": {
+          "name": "Temperatura",
+          "description": "Temperatura da tenere."
+        },
+        "duration": {
+          "name": "Durata",
+          "description": "Quanto dura il manuale."
+        }
+      }
+    }
+  },
+  "entity": {
+    "select": {
+      "season": {
+        "name": "Stagione",
+        "state": {
+          "winter": "Inverno",
+          "summer": "Estate"
+        }
+      }
+    },
+    "sensor": {
+      "last_communication": {
+        "name": "Ultima comunicazione"
+      },
+      "wifi_signal": {
+        "name": "Segnale Wi-Fi"
+      }
+    },
+    "calendar": {
+      "holidays": {
+        "name": "Vacanze"
+      }
     }
   }
 }

@@ -1,6 +1,6 @@
 """Entità clima dei cronotermostati Vemer."""
 
-from collections.abc import Awaitable, Callable
+from datetime import timedelta
 from typing import Any
 
 from homeassistant.components.climate import ClimateEntity
@@ -13,13 +13,12 @@ from homeassistant.components.climate.const import (
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import READ_ONLY_SETTINGS, Json
-from .const import DOMAIN, MAX_TEMP, MIN_TEMP, Mode
+from .const import MAX_TEMP, MIN_TEMP, Mode
 from .coordinator import VemerConfigEntry, VemerCoordinator
+from .entity import VemerEntity
 from .programs import LEVELS, Week, program_with_week, week_from_program
 
 # I comandi passano già uno alla volta dal client.
@@ -42,10 +41,9 @@ async def async_setup_entry(
     )
 
 
-class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
+class VemerClimate(VemerEntity, ClimateEntity):
     """Un cronotermostato."""
 
-    _attr_has_entity_name = True
     _attr_name = None
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_target_temperature_step = 0.5
@@ -56,29 +54,12 @@ class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
         self, coordinator: VemerCoordinator, device_id: int, name: str
     ) -> None:
         """Associa l'entità al termostato."""
-        super().__init__(coordinator)
-        self._device_id = device_id
+        super().__init__(coordinator, device_id, name)
         self._attr_unique_id = str(device_id)
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, str(device_id))}, manufacturer="Vemer", name=name
-        )
-
-    @property
-    def _status(self) -> Json:
-        return self.coordinator.data.get(self._device_id, {})
 
     @property
     def _manual_mode(self) -> HVACMode:
         return HVACMode.COOL if self._status.get("flSummerUser") else HVACMode.HEAT
-
-    @property
-    def available(self) -> bool:
-        """Falso se il cloud non risponde o non sente il termostato."""
-        return (
-            super().available
-            and bool(self._status)
-            and not self._status.get("flRitardoComunicazione")
-        )
 
     @property
     def supported_features(self) -> ClimateEntityFeature:
@@ -192,6 +173,14 @@ class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
             return
         await self._send(self.coordinator.client.set_manual, kwargs[ATTR_TEMPERATURE])
 
+    async def async_set_manual(self, temperature: float, duration: timedelta) -> None:
+        """Passa in manuale per un tempo limitato."""
+        await self._send(
+            self.coordinator.client.set_manual,
+            temperature,
+            int(duration.total_seconds() // 60),
+        )
+
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Avvia il programma scelto."""
         await self._send(
@@ -242,6 +231,48 @@ class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
         ):
             await self._send(client.set_program, program_id)
 
+    async def async_create_program(self, name: str, week: Week) -> Json:
+        """Crea un programma per la stagione attuale, senza avviarlo."""
+        if name in self._programs:
+            raise ServiceValidationError(f"Esiste già un programma chiamato {name}")
+        program = {
+            "id": 0,
+            "deDescrizione": name,
+            "flSummer": bool(self._status.get("flSummerUser")),
+            "flProgrammaDefault": False,
+        }
+        program_id = await self.coordinator.client.create_program(
+            program_with_week(program, week)
+        )
+        self.coordinator.resume()
+        await self.coordinator.read_programs()
+        self.coordinator.async_update_listeners()
+        return {"program_id": program_id}
+
+    async def async_delete_program(self, program_id: int) -> None:
+        """Elimina un programma della stagione che nessun termostato sta usando."""
+        client = self.coordinator.client
+        if program_id not in self._programs.values():
+            raise ServiceValidationError("Programma non trovato per questa stagione")
+        program = await client.get_program(program_id)
+        if program.get("flProgrammaDefault"):
+            raise ServiceValidationError("I programmi predefiniti non si eliminano")
+        self.coordinator.resume()
+        for device_id in self.coordinator.devices:
+            status = await client.get_status(device_id)
+            # L'ultimo programma della stagione riparte quando si torna in automatico.
+            if program_id in (
+                status.get("idProgramma"),
+                status.get("idUltimoProgrammaWinter"),
+                status.get("idUltimoProgrammaSummer"),
+            ):
+                raise ServiceValidationError(
+                    "Il programma è in uso: avviane prima un altro"
+                )
+        await client.delete_program(program_id)
+        await self.coordinator.read_programs()
+        self.coordinator.async_update_listeners()
+
     async def async_set_temperatures(
         self, expected_temperatures: Json | None = None, **temperatures: float
     ) -> None:
@@ -283,7 +314,7 @@ class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
                 "Dopo il salvataggio queste impostazioni non corrispondono, "
                 f"controllale nell'app Vemer: {', '.join(altered)}"
             )
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()
 
     def _temperature_field(self, level: str) -> str:
         season = "Summer" if self._status.get("flSummerUser") else "Winter"
@@ -302,17 +333,6 @@ class VemerClimate(CoordinatorEntity[VemerCoordinator], ClimateEntity):
     async def async_turn_off(self) -> None:
         """Spegne."""
         await self.async_set_hvac_mode(HVACMode.OFF)
-
-    async def _send(self, command: Callable[..., Awaitable[None]], *args: Any) -> None:
-        # Dopo una modifica dal pannello il termostato ignora il cloud finché bloccato.
-        # Rilegge lo stato: quello in memoria può essere vecchio di 15 minuti.
-        client = self.coordinator.client
-        status = await client.get_status(self._device_id)
-        self.coordinator.resume()
-        if status.get("flFunzionamentoLocaleUser"):
-            await client.unlock(self._device_id)
-        await command(self._device_id, *args)
-        await self.coordinator.async_request_refresh()
 
     def _last_program(self) -> int:
         season = "Summer" if self._status.get("flSummerUser") else "Winter"

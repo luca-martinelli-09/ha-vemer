@@ -16,9 +16,20 @@
 - Griglia per modificare i programmi creati dall'utente; i predefiniti sono in sola lettura.
   La scheda usa i dati già letti, così aprirla non scollega l'app.
 - T1-T3 della stagione attuale si cambiano dalla stessa scheda.
+- Un programma nuovo parte dagli orari mostrati, vale per la stagione attuale e non viene
+  avviato. La stagione è un'entità `select`; la scheda chiede conferma prima di cambiarla.
+- La scheda usa i componenti nativi e si registra solo dopo `home-assistant`, che
+  all'avvio sostituisce `customElements`.
 - Icona: `brand/` vale in Home Assistant. HACS 2.0.5 la cerca invece su
   `brands.home-assistant.io`, che non accetta più nuove integrazioni personalizzate.
-- Fuori: gruppi, vacanze, cambio stagione.
+- Non si eliminano i programmi predefiniti, quello in uso e l'ultimo usato di ogni stagione:
+  è quello che riparte tornando in automatico.
+- Vacanze: un calendario per termostato, a giorni interi. Dopo ogni modifica le date vengono
+  rilette da Vemer; se non corrispondono, l'utente vede un errore.
+- Non disponibile dopo 3 ore senza comunicazioni: il termostato si sincronizza circa ogni ora,
+  mentre `flRitardoComunicazione` scatta già dopo 30 minuti.
+- Il segnale Wi-Fi richiede una lettura in più, fatta solo dopo una nuova comunicazione.
+- Fuori: gruppi, allarmi, correzione della sonda, antigelo, blocco tastiera, display.
 
 ## API
 - Ogni chiamata è un POST JSON con `idUtente` e `tokenGUID`, ottenuti da `/User/Login`.
@@ -36,14 +47,22 @@
 - Comandi da Home Assistant, compreso `Unlock` dopo una modifica dal pannello.
 - Un programma ha un livello T1-T3 per 7 giorni (1 = lunedì) e 24 ore, con `vlOffset` 0.
 - Le temperature T1-T3 stanno nelle impostazioni del termostato, distinte per stagione, non
-  nel programma. `SaveAdvancedSettings` le salva insieme a tutte le altre impostazioni.
+  nel programma. `SaveAdvancedSettings` le salva insieme a tutte le altre impostazioni:
+  l'integrazione rilegge tutto subito prima, lo confronta dopo e segnala le differenze.
+  `flToFlush` viene rimandato com'è: il suo significato non è documentato.
+- `SaveUserProgram` e `SaveAdvancedSettings`, provati dalla scheda. Il programma in corso
+  viene riapplicato dopo il salvataggio.
+- Vacanze: `Holidays/ViewYearHolidays` restituisce un giorno per elemento, `AAAA-MM-GG`, ultimo
+  giorno compreso, anche mentre il termostato è in ritardo.
+- `dtLastCommunicationUTC` è `AAAA-MM-GG HH:MM:SS`; `WiFiFieldStrength` è in dBm (-64).
+- Sincronizzazione osservata ogni ora (l'app mostra ultima 00:16, prossima 1:16).
 
 ## Ancora da verificare
-1. `SaveUserProgram`, e se il termostato riceve gli orari: per sicurezza l'integrazione
-   riapplica il programma quando è in corso.
-2. `SaveAdvancedSettings`: se il termostato riceve T1-T3 e se le altre impostazioni restano
-   uguali. L'integrazione rilegge tutto subito prima, lo confronta dopo e segnala le differenze.
-   `flToFlush` viene rimandato com'è: il suo significato non è documentato.
+1. `CreateUserProgram`: inviamo `id` 0, la documentazione non dice quale valore usare.
+2. `SetSeason`: quale programma parte se quello in corso è dell'altra stagione.
+3. `DeleteUserProgram`.
+4. `SetMode` con `vlMinutiManuale`: supponiamo che siano minuti.
+5. `SaveHolidayFlutter` e `DeleteHolidayFlutter`: inviamo le date nel formato letto.
 
 ## Piano
 1. `tools/read_status.py`: sola lettura, verifica le ipotesi.

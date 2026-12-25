@@ -4,8 +4,10 @@
 Uso:
   python3 tools/read_status.py            stato, un passaggio alla volta
   python3 tools/read_status.py programs   programmi settimanali e temperature T1-T3
+  python3 tools/read_status.py details    vacanze, manuale a tempo, comunicazione, Wi-Fi
 """
 
+import datetime
 import getpass
 import json
 import sys
@@ -50,6 +52,29 @@ SAFE_FIELDS = {
     "vlTSetPointUser",
     "vlUltimaTManuale",
 }
+DETAIL_FIELDS = (
+    "StatusCode",
+    "deVersioneFW",
+    "defrmwVersion",
+    "dtLastCommunicationLocal",
+    "dtLastCommunicationUTC",
+    "dtNow",
+    "dtScadenzaManuale",
+    "vlMinScadenzaManuale",
+    "vlMinutiManuale",
+    "vlErroriModem",
+    "vlRestartModem",
+    "WiFiFieldStrength",
+    "flVacanza",
+    "nearestHolidayDay",
+    "nearestHolidayMonth",
+    "nearestHolidayYear",
+    "nearestHolidayDuration",
+    "currentHolidayDuration",
+    "strHoliday",
+    "flFunzionamentoMithos",
+    "flFunzionamentoUser",
+)
 STEPS = (
     "così com'è adesso",
     "in AUTOMATICO (programma), impostato dall'app",
@@ -131,6 +156,38 @@ def show_programs(session, devices):
             print(f"  giorno {day}: {' '.join(slots)}")
 
 
+def show_details(session, devices):
+    today = datetime.date.today()
+    for number, device in enumerate(devices, 1):
+        print(f"Dettagli del termostato {number}:")
+        for operation in (
+            "GetStatus",
+            "GetMithosSettings",
+            "GetAdvancedInfo",
+            "GetOnVacation",
+        ):
+            reply = session.read(operation, idMithos=device["Id"])
+            fields = {key: reply[key] for key in DETAIL_FIELDS if key in reply}
+            print(f"  {operation}: {json.dumps(fields, sort_keys=True)}")
+        reply = session.read(
+            "ViewYearHolidays", service="Holidays", idMithos=device["Id"]
+        )
+        code, dates = reply.get("StatusCode"), reply.get("Dates")
+        print(f"  vacanze, anno: codice {code}, {dates}")
+        for offset in range(12):
+            years, month = divmod(today.month - 1 + offset, 12)
+            period = {"Year": today.year + years, "Month": month + 1}
+            reply = session.read(
+                "ViewMonthHolidays",
+                service="Holidays",
+                idMithos=device["Id"],
+                **period,
+            )
+            code, dates = reply.get("StatusCode"), reply.get("Dates")
+            if code != 0 or dates:
+                print(f"  vacanze, {period}: codice {code}, {dates}")
+
+
 def main(arguments=()):
     user = input("Email Vemer: ").strip()
     session = Session(user, getpass.getpass())
@@ -142,6 +199,10 @@ def main(arguments=()):
 
     if "programs" in arguments:
         show_programs(session, devices)
+        return
+    if "details" in arguments:
+        show_details(session, devices)
+        print("\nFatto.")
         return
 
     for step in STEPS:

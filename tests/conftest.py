@@ -1,6 +1,7 @@
 """API Vemer simulata."""
 
 import re
+from datetime import date, timedelta
 
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -79,6 +80,7 @@ class FakeVemer:
         self.altered_settings = {}
         self.statuses = {1: dict(STATUS)}
         self.settings = dict(SETTINGS)
+        self.holidays = ["2027-01-13", "2027-01-14", "2027-01-15"]
         self.programs = [
             program(5, "Lavoro"),
             program(7, "Vacanza", flProgrammaDefault=True),
@@ -128,6 +130,16 @@ class FakeVemer:
                 for program in self.programs
             ]
             return {"StatusCode": 0}
+        if name == "CreateUserProgram":
+            if code := self.errors.get(name, 0):
+                return {"StatusCode": code}
+            self.programs = [*self.programs, {**data["Program"], "id": 9}]
+            return {"StatusCode": 0, "idProgramma": 9}
+        if name == "DeleteUserProgram":
+            if code := self.errors.get(name, 0):
+                return {"StatusCode": code}
+            self.programs = [p for p in self.programs if p["id"] != data["idProgramma"]]
+            return {"StatusCode": 0, "Devices": []}
         if name == "GetAdvancedSettings":
             return self.settings
         if name == "SaveAdvancedSettings":
@@ -142,6 +154,27 @@ class FakeVemer:
             return {"StatusCode": code}
         if name == "GetStatus":
             return self.statuses[data["idMithos"]]
+        if name == "GetMithosSettings":
+            return {"StatusCode": 0, "WiFiFieldStrength": -64}
+        if name == "ViewYearHolidays":
+            return {"StatusCode": 0, "Dates": self.holidays}
+        if name in ("SaveHolidayFlutter", "DeleteHolidayFlutter"):
+            first = date.fromisoformat(data["dtVacanzaFrom"])
+            last = date.fromisoformat(data["dtVacanzaTo"])
+            days = {
+                (first + timedelta(days=n)).isoformat()
+                for n in range((last - first).days + 1)
+            }
+            current = set(self.holidays)
+            kept = current | days if name.startswith("Save") else current - days
+            self.holidays = sorted(kept)
+            return {"StatusCode": 0}
+        if name == "SetSeason":
+            status = self.statuses[data["idMithos"]]
+            self.statuses[data["idMithos"]] = {
+                **status,
+                "flSummerUser": data["flSummer"],
+            }
         return {"StatusCode": 0}
 
 
