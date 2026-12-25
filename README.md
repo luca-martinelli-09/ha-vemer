@@ -48,25 +48,26 @@ Se aggiungi un termostato all'account, ricarica l'integrazione per vederlo.
 
 ## 🗓️ Griglia dei programmi
 
-<img src="https://raw.githubusercontent.com/luca-martinelli-09/ha-vemer/main/docs/images/program-card-mobile.png" alt="La stessa griglia sul telefono, con il tema scuro: i giorni sono in colonna" width="260" align="right">
+<img src="https://raw.githubusercontent.com/luca-martinelli-09/ha-vemer/main/docs/images/program-card-mobile.png" alt="La stessa griglia in modifica sul telefono, con il tema scuro: i giorni sono in colonna e sotto ci sono Annulla e Salva" width="260" align="right">
 
 La griglia è una scheda da plancia: non compare nella finestra del termostato.
 
 In una plancia scegli **Aggiungi scheda → Vemer: programma settimanale**, poi il termostato.
 
-1. Scegli il programma e un livello.
-2. Trascina sulle ore da cambiare.
-3. Premi **Salva**.
+1. Scegli il programma e premi **Modifica**: finché non lo fai, scorrere col dito non cambia
+   nulla.
+2. Scegli un livello e trascina sulle ore da cambiare.
+3. Premi **Salva**, oppure **Annulla** per tornare agli orari di prima.
 
-Da tastiera usa le frecce per muoverti e `1`, `2`, `3` per il livello.
+Da tastiera usa le frecce per muoverti e, in modifica, `1`, `2`, `3` per il livello.
 
 - 🔄 Il pulsante in alto rilegge subito tutto da Vemer, per esempio dopo una modifica dall'app.
 - 📍 La casella bordata è l'ora corrente. Il programma che il termostato sta seguendo ha
   accanto **(in uso)**: in manuale o da spento non lo ha nessuno.
-- ➕ **Nuovo** crea un programma partendo dagli orari mostrati. Per usarlo, sceglilo nella
-  scheda del termostato alla voce **Preimpostato**.
-- 🗑️ **Elimina** cancella il programma anche dall'account Vemer. Non si può eliminare quello in
-  uso, né l'ultimo usato di ogni stagione.
+- ➕ **Nuovo** crea un programma partendo dagli orari mostrati e lo apre in modifica. Per usarlo,
+  sceglilo nella scheda del termostato alla voce **Preimpostato**.
+- 🗑️ **Elimina**, in modifica, cancella il programma anche dall'account Vemer. Non si può
+  eliminare quello in uso, né l'ultimo usato di ogni stagione.
 - 🔒 I programmi predefiniti di Vemer sono in sola lettura: usa **Duplica** per averne una
   copia modificabile.
 - 🌡️ T1, T2 e T3 appartengono al termostato: valgono per **tutti** i programmi della stagione.

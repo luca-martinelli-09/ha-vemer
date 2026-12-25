@@ -2,6 +2,11 @@
 
 Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.6.0
+
+- ✏️ La scheda dei programmi si apre in sola visualizzazione: gli orari si cambiano solo dopo
+  aver premuto **Modifica**, così scorrendo col dito non si toccano per sbaglio.
+
 ## 0.5.0
 
 - 🔄 Pulsante nella scheda dei programmi e azione `vemer.refresh` per rileggere subito da Vemer,

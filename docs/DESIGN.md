@@ -16,6 +16,8 @@
 - Menu dei programmi della stagione attuale; riletti all'avvio e dopo ogni uso dell'app.
 - Griglia per modificare i programmi creati dall'utente; i predefiniti sono in sola lettura.
   La scheda usa i dati già letti, così aprirla non scollega l'app.
+- La griglia si modifica solo dopo aver premuto Modifica; in modifica sono bloccati i comandi
+  che farebbero perdere il lavoro. T1-T3 no: sono campi da scrivere, in un riquadro chiuso.
 - T1-T3 della stagione attuale si cambiano dalla stessa scheda.
 - Un programma nuovo parte dagli orari mostrati, vale per la stagione attuale e non viene
   avviato. La stagione è un'entità `select`; la scheda chiede conferma prima di cambiarla.

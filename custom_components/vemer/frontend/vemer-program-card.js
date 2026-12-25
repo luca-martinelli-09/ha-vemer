@@ -19,7 +19,9 @@ const STRINGS = {
     season: "Stagione",
     level: "Livello da applicare",
     hint: "Scegli un livello e trascina sulle ore.",
-    keyboardHint: "Frecce per muoverti, 1-3 per scegliere il livello dell'ora.",
+    keyboardHint:
+      "Frecce per muoverti; in modifica, 1-3 per scegliere il livello dell'ora.",
+    edit: "Modifica",
     readOnly: "I programmi predefiniti sono in sola lettura.",
     copy: "Duplica",
     new: "Nuovo",
@@ -57,7 +59,9 @@ const STRINGS = {
     season: "Season",
     level: "Level to apply",
     hint: "Pick a level and drag over the hours.",
-    keyboardHint: "Arrows to move, 1-3 to set the level of the hour.",
+    keyboardHint:
+      "Arrows to move; while editing, 1-3 to set the level of the hour.",
+    edit: "Edit",
     readOnly: "Default programs are read-only.",
     copy: "Duplicate",
     new: "New",
@@ -136,6 +140,8 @@ const STYLE = `
   .readonly .cell { cursor: default; touch-action: auto; }
   .cell:focus-visible { outline: 2px solid var(--primary-text-color); outline-offset: 1px; z-index: 2; }
   .footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .edit { margin-left: auto; }
+  .delete { margin-right: auto; }
   .hint { margin: 0; color: var(--secondary-text-color); font-size: var(--ha-font-size-s, 12px); }
   ha-expansion-panel { --expansion-panel-summary-padding: 8px 16px; --expansion-panel-content-padding: 0 16px; }
   .temperatures { display: block; padding: 16px 0; }
@@ -181,6 +187,7 @@ class VemerProgramCard extends HTMLElement {
   #temperatures = {};
   #level = "T2";
   #weekDirty = false;
+  #editing = false;
   #busy = false;
   #dragPoint = null;
   #error = "";
@@ -247,8 +254,14 @@ class VemerProgramCard extends HTMLElement {
     return this.#weekDirty || Object.keys(this.#temperatures).length > 0;
   }
 
+  /** Gli orari cambiano solo in modifica: scorrendo col dito non si tocca nulla. */
   get #editable() {
-    return Boolean(this.#program?.editable) && !this.#busy;
+    return this.#editing && Boolean(this.#program?.editable) && !this.#busy;
+  }
+
+  /** Blocca ciò che farebbe perdere le modifiche in corso. */
+  get #locked() {
+    return this.#editing || this.#dirty || this.#busy;
   }
 
   get #seasonEntity() {
@@ -280,6 +293,7 @@ class VemerProgramCard extends HTMLElement {
   }
 
   #discard() {
+    this.#editing = false;
     this.#weekDirty = false;
     this.#temperatures = {};
   }
@@ -366,6 +380,7 @@ class VemerProgramCard extends HTMLElement {
         });
         this.#weekDirty = false;
       }
+      this.#editing = false;
     }, "saved");
   }
 
@@ -385,6 +400,7 @@ class VemerProgramCard extends HTMLElement {
         true,
       );
       this.#programId = response[this.#config.entity].program_id;
+      this.#editing = true;
     }, "created");
   }
 
@@ -397,10 +413,10 @@ class VemerProgramCard extends HTMLElement {
       destructive: true,
     });
     if (!confirmed) return;
-    this.#run(
-      () => this.#call("delete_program", { program_id: id }),
-      "deleted",
-    );
+    this.#run(async () => {
+      await this.#call("delete_program", { program_id: id });
+      this.#editing = false;
+    }, "deleted");
   }
 
   async #changeSeason(option) {
@@ -502,19 +518,24 @@ class VemerProgramCard extends HTMLElement {
             <div class="grid" role="group"></div>
             <div class="footer">
               <p class="hint"></p>
-              <ha-button class="delete" appearance="plain" variant="danger" size="s"></ha-button>
+              <ha-button class="edit" appearance="plain" size="s">
+                <ha-icon slot="start" icon="mdi:pencil"></ha-icon><span></span>
+              </ha-button>
             </div>
           </div>
           <ha-expansion-panel outlined>
             <ha-form class="temperatures"></ha-form>
           </ha-expansion-panel>
           <div class="actions">
+            <ha-button class="delete" appearance="plain" variant="danger"></ha-button>
             <ha-button class="cancel" appearance="plain"></ha-button>
             <ha-button class="save"></ha-button>
           </div>
         </div>
       </ha-card>`;
     const $ = (selector) => root.querySelector(selector);
+    // Senza uno schema ha-form va in errore finché non arrivano i dati.
+    for (const form of root.querySelectorAll("ha-form")) form.schema = [];
     $("h2").textContent = this.#text("title");
     $(".new span").textContent = this.#text("new");
     $(".refresh").label = this.#text("refresh");
@@ -522,6 +543,7 @@ class VemerProgramCard extends HTMLElement {
     $(".copy").textContent = this.#text("copy");
     $(".empty").textContent = this.#text("empty");
     $(".delete").textContent = this.#text("delete");
+    $(".edit span").textContent = this.#text("edit");
     $(".hint").textContent = this.#text("hint");
     $(".cancel").textContent = this.#text("cancel");
     $(".save").textContent = this.#text("save");
@@ -562,6 +584,14 @@ class VemerProgramCard extends HTMLElement {
     $(".new").addEventListener("click", () => this.#create());
     $(".copy").addEventListener("click", () => this.#create());
     $(".delete").addEventListener("click", () => this.#delete());
+    $(".edit").addEventListener("click", () => {
+      this.#editing = true;
+      this.#update();
+      // Il pulsante premuto sparisce: sposta il focus per chi usa la tastiera.
+      this.#cells
+        .find((cell) => cell.tabIndex === 0)
+        .focus({ preventScroll: true });
+    });
     $(".save").addEventListener("click", () => this.#save());
     $(".cancel").addEventListener("click", () => {
       this.#discard();
@@ -639,7 +669,7 @@ class VemerProgramCard extends HTMLElement {
   }
 
   #choicesSchema() {
-    const disabled = this.#dirty || this.#busy || !this.#helpers;
+    const disabled = this.#locked || !this.#helpers;
     const select = (name, options) => ({
       name,
       disabled,
@@ -694,12 +724,14 @@ class VemerProgramCard extends HTMLElement {
     $(".empty").hidden = !ready || Boolean(program);
     $(".content").hidden = !program;
     $("ha-expansion-panel").hidden = !ready;
-    $(".actions").hidden = !this.#dirty;
+    $(".actions").hidden = !this.#editing && !this.#dirty;
+    $(".save").disabled = !this.#dirty;
+    $(".delete").hidden = !this.#editing;
     $(".save").loading = this.#busy;
     $(".cancel").disabled = this.#busy;
-    $(".refresh").disabled = this.#dirty || this.#busy;
+    $(".refresh").disabled = this.#locked;
     for (const button of [$(".new"), $(".copy")]) {
-      button.disabled = !ready || !this.#helpers || this.#dirty || this.#busy;
+      button.disabled = !ready || !this.#helpers || this.#locked;
     }
 
     $(".choices").schema = this.#choicesSchema();
@@ -727,8 +759,11 @@ class VemerProgramCard extends HTMLElement {
     const $ = (selector) => this.shadowRoot.querySelector(selector);
     const levels = $("ha-control-select");
     $(".read-only").hidden = program.editable;
-    levels.hidden = !program.editable;
+    levels.hidden = !program.editable || !this.#editing;
     $(".footer").hidden = !program.editable;
+    $(".hint").hidden = !this.#editing;
+    $(".edit").hidden = this.#editing;
+    $(".edit").disabled = this.#busy;
     $(".delete").disabled =
       !this.#helpers ||
       this.#dirty ||
