@@ -48,7 +48,7 @@ async def test_uses_the_current_season(hass, vemer, entry):
 
 
 async def test_sends_settings_changed_in_app_meanwhile(hass, vemer, entry):
-    """Le altre impostazioni vanno rilette, non prese dalla memoria."""
+    """The other settings must be read again, not taken from memory."""
     await setup(hass, entry)
     vemer.settings["flAllarmeTMinEnabled"] = False
     await save(hass, t1=15)
@@ -67,7 +67,7 @@ async def test_refuses_temperatures_changed_in_app(hass, vemer, entry):
 
 
 async def test_refuses_incomplete_settings(hass, vemer, entry):
-    """Un campo mancante verrebbe azzerato da Vemer."""
+    """Vemer would reset a missing field."""
     await setup(hass, entry)
     del vemer.settings["vlTWinterT2"]
     with pytest.raises(HomeAssistantError):

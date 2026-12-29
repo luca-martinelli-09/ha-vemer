@@ -26,10 +26,10 @@ async def test_diagnostic_data(hass, vemer, entry):
 
 
 async def test_hourly_sync_is_not_offline(hass, vemer, entry):
-    """Vemer segnala il ritardo già dopo 30 minuti."""
+    """Vemer reports a delay after just 30 minutes."""
     vemer.statuses[1] |= {**LAST, "flRitardoComunicazione": True}
     await setup(hass, entry)
-    assert hass.states.get("climate.casa_1").state == "auto"
+    assert hass.states.get("climate.home_1").state == "auto"
     assert sensor(hass, "wifi_signal").state == "-64"
 
 
@@ -39,7 +39,7 @@ async def test_silent_thermostat_still_shows_last_communication(
     freezer.move_to("2026-12-25 02:17:00+00:00")
     vemer.statuses[1] |= LAST
     await setup(hass, entry)
-    assert hass.states.get("climate.casa_1").state == "unavailable"
+    assert hass.states.get("climate.home_1").state == "unavailable"
     assert sensor(hass, "last_communication").state == "2026-12-24T23:16:34+00:00"
     assert sensor(hass, "wifi_signal").state == "unavailable"
 
@@ -59,6 +59,6 @@ async def test_unreadable_diagnostics_do_not_hide_the_thermostat(hass, vemer, en
     vemer.errors["GetMithosSettings", 1] = 5
     vemer.statuses[1]["dtLastCommunicationUTC"] = ""
     await setup(hass, entry)
-    assert hass.states.get("climate.casa_1").state == "auto"
+    assert hass.states.get("climate.home_1").state == "auto"
     assert sensor(hass, "wifi_signal").state == "unknown"
     assert sensor(hass, "last_communication").state == "unknown"

@@ -1,4 +1,4 @@
-"""Conversione dei programmi tra l'API Vemer e una settimana di 7 giorni per 24 ore."""
+"""Convert programs between the Vemer API and a week of 7 days by 24 hours."""
 
 from .api import Json
 
@@ -10,7 +10,7 @@ type Week = list[list[str]]
 
 
 def week_from_program(program: Json) -> Week | None:
-    """Restituisce i livelli per giorno e ora; None se non entrano nella griglia."""
+    """Return the levels by day and hour; None if they do not fit the grid."""
     details = program.get("Details") or []
     if any(detail.get("vlOffset") for detail in details):
         return None
@@ -25,7 +25,7 @@ def week_from_program(program: Json) -> Week | None:
 
 
 def program_with_week(program: Json, week: Week) -> Json:
-    """Copia il programma sostituendo gli orari."""
+    """Copy the program with a new schedule."""
     details = [
         {"cdGiorno": day, "vlOra": hour, "vlOffset": 0, "cdTSetPoint": level}
         for day, levels in enumerate(week, 1)

@@ -1,4 +1,4 @@
-"""Costanti dell'integrazione Vemer."""
+"""Vemer integration constants."""
 
 from datetime import timedelta
 from enum import IntEnum
@@ -12,7 +12,7 @@ MAX_TEMP = 35
 
 WIFI_FIELD = "WiFiFieldStrength"
 
-# Si sincronizza circa ogni ora, ma Vemer lo dà in ritardo già dopo 30 minuti.
+# It syncs about once an hour, but Vemer flags it as late after just 30 minutes.
 OFFLINE_AFTER = timedelta(hours=3)
 
 APP_PAUSE = timedelta(minutes=15)
@@ -22,7 +22,7 @@ STATUS_INVALID_SESSION = 11
 
 
 class Mode(IntEnum):
-    """Valori di cdStato*."""
+    """Values of cdStato*."""
 
     PROGRAM = 1
     MANUAL = 2

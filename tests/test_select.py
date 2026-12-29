@@ -25,7 +25,7 @@ async def test_change_season(hass, vemer, entry):
     assert (sent["idMithos"], sent["flSummer"]) == (1, True)
     assert season(hass)[1].state == "summer"
     climate = hass.states.get(ENTITY).attributes
-    assert climate["preset_modes"] == ["Estate"]
+    assert climate["preset_modes"] == ["Summer"]
     assert "cool" in climate["hvac_modes"]
     await select(hass, "winter")
     assert season(hass)[1].state == "winter"

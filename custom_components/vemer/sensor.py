@@ -1,4 +1,4 @@
-"""Dati diagnostici dei cronotermostati Vemer."""
+"""Diagnostic data of the Vemer thermostats."""
 
 from datetime import datetime
 
@@ -12,7 +12,7 @@ from .const import WIFI_FIELD
 from .coordinator import VemerConfigEntry, VemerCoordinator
 from .entity import VemerEntity
 
-# Sola lettura: aggiorna il coordinator.
+# Read-only: the coordinator does the updates.
 PARALLEL_UPDATES = 0
 
 
@@ -21,7 +21,7 @@ async def async_setup_entry(
     entry: VemerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Crea i sensori di ogni termostato."""
+    """Create the sensors of each thermostat."""
     coordinator = entry.runtime_data
     async_add_entities(
         sensor(coordinator, device_id, name)
@@ -31,10 +31,10 @@ async def async_setup_entry(
 
 
 class VemerLastCommunication(VemerEntity, SensorEntity):
-    """Quando il termostato ha parlato con il cloud l'ultima volta."""
+    """When the thermostat last talked to the cloud."""
 
     _attr_translation_key = "last_communication"
-    # Resta visibile quando il termostato tace: è allora che serve.
+    # It stays visible when the thermostat goes silent: that is when it is needed.
     _needs_thermostat = False
     _attr_device_class = SensorDeviceClass.TIMESTAMP
     _attr_entity_category = EntityCategory.DIAGNOSTIC
@@ -42,18 +42,18 @@ class VemerLastCommunication(VemerEntity, SensorEntity):
     def __init__(
         self, coordinator: VemerCoordinator, device_id: int, name: str
     ) -> None:
-        """Associa il sensore al termostato."""
+        """Bind the sensor to its thermostat."""
         super().__init__(coordinator, device_id, name)
         self._attr_unique_id = f"{device_id}_last_communication"
 
     @property
     def native_value(self) -> datetime | None:
-        """Data e ora UTC."""
+        """Return the UTC date and time."""
         return self._last_communication
 
 
 class VemerWifiSignal(VemerEntity, SensorEntity):
-    """Segnale Wi-Fi all'ultima comunicazione."""
+    """Wi-Fi signal at the last communication."""
 
     _attr_translation_key = "wifi_signal"
     _attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
@@ -64,12 +64,12 @@ class VemerWifiSignal(VemerEntity, SensorEntity):
     def __init__(
         self, coordinator: VemerCoordinator, device_id: int, name: str
     ) -> None:
-        """Associa il sensore al termostato."""
+        """Bind the sensor to its thermostat."""
         super().__init__(coordinator, device_id, name)
         self._attr_unique_id = f"{device_id}_wifi_signal"
 
     @property
     def native_value(self) -> int | None:
-        """Intensità in dBm."""
+        """Return the strength in dBm."""
         value: int | None = self._status.get(WIFI_FIELD)
         return value

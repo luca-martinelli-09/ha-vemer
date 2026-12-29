@@ -44,7 +44,7 @@ jobs:
         with:
           category: integration
 
-  # Una versione nuova nel manifest, arrivata su main con i controlli verdi, diventa una release.
+  # A new manifest version that reaches main with green checks becomes a release.
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [test, card, hassfest, hacs]
@@ -58,7 +58,7 @@ jobs:
       - run: |
           version=$(jq -r .version custom_components/vemer/manifest.json)
           if gh release view "v$version" >/dev/null 2>&1; then
-            echo "v$version esiste già"
+            echo "v$version already exists"
             exit 0
           fi
           awk -v heading="## $version" '$0 == heading {found = 1; next} /^## / {found = 0} found' CHANGELOG.md > "$RUNNER_TEMP/notes.md"

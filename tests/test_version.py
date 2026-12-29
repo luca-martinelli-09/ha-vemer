@@ -1,4 +1,4 @@
-"""La release usa la versione del manifest e le note del changelog."""
+"""The release uses the manifest version and the changelog notes."""
 
 import json
 import re

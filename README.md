@@ -32,7 +32,7 @@
 
 > [!NOTE]
 > Every feature has been verified on one real thermostat (firmware 3.3). The interface is
-> available in English and Italian; some error messages are in Italian only.
+> available in English and Italian; error messages are in English.
 
 ## 📦 Installation
 

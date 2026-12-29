@@ -1,4 +1,4 @@
-"""API Vemer simulata."""
+"""Simulated Vemer API."""
 
 import re
 from datetime import date, timedelta
@@ -9,7 +9,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
     AiohttpClientMockResponse,
 )
 
-# Va importato prima che la libreria di test aggiunga la sua cartella omonima.
+# Import it before the test library adds its own folder with the same name.
 import custom_components  # noqa: F401
 
 USER = "test@example.com"
@@ -82,9 +82,9 @@ class FakeVemer:
         self.settings = dict(SETTINGS)
         self.holidays = ["2027-01-13", "2027-01-14", "2027-01-15"]
         self.programs = [
-            program(5, "Lavoro"),
-            program(7, "Vacanza", flProgrammaDefault=True),
-            program(8, "Estate", flSummer=True),
+            program(5, "Work"),
+            program(7, "Holiday", flProgrammaDefault=True),
+            program(8, "Summer", flSummer=True),
         ]
 
     @property
@@ -148,7 +148,7 @@ class FakeVemer:
             self.settings = {**self.settings, **data, **self.altered_settings}
             return {"StatusCode": 0}
         if name == "GetMithosListV3":
-            devices = [{"Id": i, "deDescrizione": f"Casa {i}"} for i in self.statuses]
+            devices = [{"Id": i, "deDescrizione": f"Home {i}"} for i in self.statuses]
             return {"StatusCode": 0, "List": [{"Id": 0, "List": devices}]}
         if code := self.errors.get((name, data["idMithos"])):
             return {"StatusCode": code}
@@ -180,7 +180,7 @@ class FakeVemer:
 
 @pytest.fixture(autouse=True)
 def _custom_integrations(enable_custom_integrations):
-    """Carica custom_components."""
+    """Load custom_components."""
 
 
 @pytest.fixture

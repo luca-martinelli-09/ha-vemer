@@ -1,4 +1,4 @@
-"""Vacanze dei cronotermostati Vemer."""
+"""Holidays of the Vemer thermostats."""
 
 from datetime import date, datetime, timedelta
 from typing import Any
@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util
 from .coordinator import VemerConfigEntry, VemerCoordinator
 from .entity import VemerEntity
 
-# I comandi passano già uno alla volta dal client.
+# The client already sends one command at a time.
 PARALLEL_UPDATES = 0
 
 ONE_DAY = timedelta(days=1)
@@ -29,7 +29,7 @@ async def async_setup_entry(
     entry: VemerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Crea il calendario di ogni termostato."""
+    """Create the calendar of each thermostat."""
     coordinator = entry.runtime_data
     async_add_entities(
         VemerHolidays(coordinator, device_id, name)
@@ -38,7 +38,7 @@ async def async_setup_entry(
 
 
 def _periods(days: list[date]) -> list[tuple[date, date]]:
-    """Unisce i giorni consecutivi: Vemer li restituisce uno per uno."""
+    """Merge consecutive days: Vemer returns them one by one."""
     periods: list[tuple[date, date]] = []
     for day in sorted(set(days)):
         if periods and day - periods[-1][1] == ONE_DAY:
@@ -49,19 +49,19 @@ def _periods(days: list[date]) -> list[tuple[date, date]]:
 
 
 class VemerHolidays(VemerEntity, CalendarEntity):
-    """Periodi di vacanza, a giorni interi."""
+    """Holiday periods, in whole days."""
 
     _attr_translation_key = "holidays"
     _attr_supported_features = (
         CalendarEntityFeature.CREATE_EVENT | CalendarEntityFeature.DELETE_EVENT
     )
-    # Vemer le registra anche mentre il termostato è scollegato.
+    # Vemer stores them even while the thermostat is offline.
     _needs_thermostat = False
 
     def __init__(
         self, coordinator: VemerCoordinator, device_id: int, name: str
     ) -> None:
-        """Associa il calendario al termostato."""
+        """Bind the calendar to its thermostat."""
         super().__init__(coordinator, device_id, name)
         self._attr_unique_id = f"{device_id}_holidays"
 
@@ -75,7 +75,7 @@ class VemerHolidays(VemerEntity, CalendarEntity):
             CalendarEvent(
                 start=first,
                 end=last + ONE_DAY,
-                summary="Vacanza",
+                summary="Holiday",
                 uid=f"{first}/{last}",
             )
             for first, last in _periods(self._days)
@@ -83,14 +83,14 @@ class VemerHolidays(VemerEntity, CalendarEntity):
 
     @property
     def event(self) -> CalendarEvent | None:
-        """Vacanza in corso, o la prossima."""
+        """Return the current holiday, or the next one."""
         today = dt_util.now().date()
         return next((event for event in self._events if event.end > today), None)
 
     async def async_get_events(
         self, hass: HomeAssistant, start_date: datetime, end_date: datetime
     ) -> list[CalendarEvent]:
-        """Vacanze nel periodo richiesto, dagli ultimi dati letti."""
+        """Return the holidays in the given period, from the latest data read."""
         return [
             event
             for event in self._events
@@ -99,12 +99,12 @@ class VemerHolidays(VemerEntity, CalendarEntity):
         ]
 
     async def async_create_event(self, **kwargs: Any) -> None:
-        """Aggiunge una vacanza e controlla che Vemer l'abbia registrata."""
+        """Add a holiday and check that Vemer stored it."""
         first, end = kwargs[EVENT_START], kwargs[EVENT_END]
         if isinstance(first, datetime) or kwargs.get(EVENT_RRULE):
             raise ServiceValidationError(
-                "Le vacanze valgono per giorni interi e non si ripetono: "
-                "attiva Tutto il giorno e togli la ripetizione"
+                "Holidays are whole days and cannot repeat: "
+                "turn on All day and remove the recurrence"
             )
         last = end - ONE_DAY
         await self.coordinator.client.save_holiday(self._device_id, first, last)
@@ -112,7 +112,7 @@ class VemerHolidays(VemerEntity, CalendarEntity):
         wanted = {first + ONE_DAY * n for n in range((end - first).days)}
         if not wanted <= set(self._days):
             raise HomeAssistantError(
-                "Le date registrate da Vemer non corrispondono: controlla il calendario"
+                "The dates stored by Vemer do not match: check the calendar"
             )
 
     async def async_delete_event(
@@ -121,17 +121,17 @@ class VemerHolidays(VemerEntity, CalendarEntity):
         recurrence_id: str | None = None,
         recurrence_range: str | None = None,
     ) -> None:
-        """Cancella una vacanza."""
+        """Delete a holiday."""
         period = next(
             (days for days in _periods(self._days) if f"{days[0]}/{days[1]}" == uid),
             None,
         )
         if period is None:
-            raise HomeAssistantError("Vacanza non trovata: ricarica il calendario")
+            raise HomeAssistantError("Holiday not found: reload the calendar")
         await self.coordinator.client.delete_holiday(self._device_id, *period)
         await self._reload()
         if any(period[0] <= day <= period[1] for day in self._days):
-            raise HomeAssistantError("Vemer non ha cancellato tutta la vacanza")
+            raise HomeAssistantError("Vemer did not delete the whole holiday")
 
     async def _reload(self) -> None:
         self.coordinator.resume()

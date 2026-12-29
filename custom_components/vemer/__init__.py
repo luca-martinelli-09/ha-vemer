@@ -1,4 +1,4 @@
-"""Integrazione dei cronotermostati Vemer."""
+"""Vemer programmable thermostats integration."""
 
 from pathlib import Path
 
@@ -29,7 +29,7 @@ CARD_URL = f"/{DOMAIN}/{CARD_FILE.name}"
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Registra le azioni e la scheda dei programmi."""
+    """Register the actions and the program card."""
     async_setup_services(hass)
     await hass.http.async_register_static_paths(
         [StaticPathConfig(CARD_URL, str(CARD_FILE))]
@@ -40,7 +40,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: VemerConfigEntry) -> bool:
-    """Avvia l'integrazione per un account."""
+    """Set up the integration for one account."""
     client = VemerClient(
         async_get_clientsession(hass),
         entry.data[CONF_USERNAME],
@@ -54,5 +54,5 @@ async def async_setup_entry(hass: HomeAssistant, entry: VemerConfigEntry) -> boo
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: VemerConfigEntry) -> bool:
-    """Ferma l'integrazione."""
+    """Unload the integration."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

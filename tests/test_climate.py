@@ -7,7 +7,7 @@ from probatio import Invalid
 
 from custom_components.vemer.api import VemerConnectionError
 
-ENTITY = "climate.casa_1"
+ENTITY = "climate.home_1"
 
 
 async def setup(hass, entry):
@@ -52,7 +52,7 @@ async def test_manual_summer_state(hass, vemer, entry):
 
 
 async def test_off_not_yet_received_by_thermostat(hass, vemer, entry):
-    """Lettura reale: spento dall'app, termostato ancora in programma."""
+    """Real reading: turned off in the app, thermostat still following the program."""
     vemer.statuses[1].update(
         cdStatoUser=3, vlTSetPointUser=6, flCaldaiaON=False, vlTSetPointMithos=17
     )
@@ -182,7 +182,7 @@ async def test_one_broken_device_does_not_hide_the_other(hass, vemer, entry):
     vemer.errors["GetStatus", 1] = 5
     await setup(hass, entry)
     assert hass.states.get(ENTITY).state == "unavailable"
-    assert hass.states.get("climate.casa_2").state == "auto"
+    assert hass.states.get("climate.home_2").state == "auto"
 
 
 async def test_cloud_down_and_back(hass, vemer, entry):
@@ -233,8 +233,8 @@ async def test_no_unlock_when_not_locked(hass, vemer, entry):
 async def test_programs_of_current_season(hass, vemer, entry):
     await setup(hass, entry)
     attributes = hass.states.get(ENTITY).attributes
-    assert attributes["preset_modes"] == ["Lavoro", "Vacanza"]
-    assert attributes["preset_mode"] == "Lavoro"
+    assert attributes["preset_modes"] == ["Work", "Holiday"]
+    assert attributes["preset_mode"] == "Work"
 
 
 async def test_no_active_program_in_manual(hass, vemer, entry):
@@ -246,15 +246,15 @@ async def test_no_active_program_in_manual(hass, vemer, entry):
 async def test_choose_program(hass, vemer, entry):
     vemer.statuses[1]["cdStatoUser"] = 3
     await setup(hass, entry)
-    await call(hass, "set_preset_mode", preset_mode="Vacanza")
+    await call(hass, "set_preset_mode", preset_mode="Holiday")
     sent = vemer.sent("SetMode")[0]
     assert (sent["cdStatoMithos"], sent["idProgramma"]) == (1, 7)
 
 
 async def test_programs_with_same_name_stay_distinct(hass, vemer, entry):
-    vemer.programs[1]["deDescrizione"] = "Lavoro"
+    vemer.programs[1]["deDescrizione"] = "Work"
     await setup(hass, entry)
-    await call(hass, "set_preset_mode", preset_mode="Lavoro (7)")
+    await call(hass, "set_preset_mode", preset_mode="Work (7)")
     assert vemer.sent("SetMode")[0]["idProgramma"] == 7
 
 
@@ -272,11 +272,11 @@ async def test_programs_reload_after_app_use(hass, vemer, entry, freezer):
     assert len(vemer.sent("GetUserPrograms")) == 1
 
     vemer.expire()
-    vemer.programs[0]["deDescrizione"] = "Ufficio"
+    vemer.programs[0]["deDescrizione"] = "Office"
     await refresh(hass, entry)
     freezer.tick(timedelta(minutes=16))
     await refresh(hass, entry)
-    assert hass.states.get(ENTITY).attributes["preset_mode"] == "Ufficio"
+    assert hass.states.get(ENTITY).attributes["preset_mode"] == "Office"
 
 
 async def reload(hass):
@@ -289,13 +289,13 @@ async def test_refresh_ends_pause_and_rereads_everything(hass, vemer, entry):
     await setup(hass, entry)
     vemer.expire()
     await refresh(hass, entry)
-    vemer.programs[0]["deDescrizione"] = "Ufficio"
+    vemer.programs[0]["deDescrizione"] = "Office"
     vemer.statuses[1]["vlTInterna"] = 22.0
     vemer.holidays = []
 
     await reload(hass)
     state = hass.states.get(ENTITY)
-    assert state.attributes["preset_mode"] == "Ufficio"
+    assert state.attributes["preset_mode"] == "Office"
     assert state.attributes["current_temperature"] == 22.0
     assert entry.runtime_data.holidays == {1: []}
 
@@ -308,10 +308,10 @@ async def test_refresh_reports_failure(hass, vemer, entry, monkeypatch):
     await setup(hass, entry)
 
     async def fail(*args, **kwargs):
-        raise VemerConnectionError("Vemer non raggiungibile")
+        raise VemerConnectionError("Vemer unreachable")
 
     monkeypatch.setattr(entry.runtime_data.client, "get_status", fail)
-    with pytest.raises(HomeAssistantError, match="non raggiungibile"):
+    with pytest.raises(HomeAssistantError, match="unreachable"):
         await reload(hass)
 
 

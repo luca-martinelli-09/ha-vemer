@@ -1,4 +1,4 @@
-"""Base delle entità di un termostato."""
+"""Base for the entities of a thermostat."""
 
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -14,16 +14,16 @@ from .coordinator import VemerCoordinator
 
 
 class VemerEntity(CoordinatorEntity[VemerCoordinator]):
-    """Un'entità legata a un termostato."""
+    """An entity that belongs to a thermostat."""
 
     _attr_has_entity_name = True
-    # Falso per ciò che resta utile mentre il termostato è scollegato.
+    # False for what stays useful while the thermostat is offline.
     _needs_thermostat = True
 
     def __init__(
         self, coordinator: VemerCoordinator, device_id: int, name: str
     ) -> None:
-        """Associa l'entità al dispositivo."""
+        """Bind the entity to its device."""
         super().__init__(coordinator)
         self._device_id = device_id
         self._attr_device_info = DeviceInfo(
@@ -39,7 +39,7 @@ class VemerEntity(CoordinatorEntity[VemerCoordinator]):
 
     @property
     def available(self) -> bool:
-        """Falso se il cloud non risponde o non sente il termostato."""
+        """Return False if the cloud is down or cannot hear the thermostat."""
         return (
             super().available
             and bool(self._status)
@@ -59,13 +59,13 @@ class VemerEntity(CoordinatorEntity[VemerCoordinator]):
         return dt_util.utcnow() - last > OFFLINE_AFTER
 
     async def _send(self, command: Callable[..., Awaitable[None]], *args: Any) -> None:
-        # Dopo una modifica dal pannello il termostato ignora il cloud finché bloccato.
-        # Rilegge lo stato: quello in memoria può essere vecchio di 15 minuti.
+        # After a change on the panel the thermostat ignores the cloud until unlocked.
+        # Read the status again: the cached one can be 15 minutes old.
         client = self.coordinator.client
         status = await client.get_status(self._device_id)
         self.coordinator.resume()
         if status.get("flFunzionamentoLocaleUser"):
             await client.unlock(self._device_id)
         await command(self._device_id, *args)
-        # async_request_refresh attende 10 secondi tra due comandi ravvicinati.
+        # async_request_refresh waits 10 seconds between two close commands.
         await self.coordinator.async_refresh()

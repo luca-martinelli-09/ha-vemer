@@ -31,7 +31,8 @@ Integrazione **non ufficiale**: usa il cloud Vemer, con lo stesso account dell'a
 - 📶 Controllare ultima comunicazione, segnale Wi-Fi e firmware.
 
 > [!NOTE]
-> Tutte le funzioni sono verificate su un termostato reale (firmware 3.3).
+> Tutte le funzioni sono verificate su un termostato reale (firmware 3.3). L'interfaccia è in
+> italiano e in inglese; i messaggi di errore sono in inglese.
 
 ## 📦 Installazione
 

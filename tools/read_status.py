@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Legge lo stato dei termostati Vemer. Non invia nessun comando.
+"""Read the status of the Vemer thermostats. It sends no commands.
 
-Uso:
-  python3 tools/read_status.py            stato, un passaggio alla volta
-  python3 tools/read_status.py programs   programmi settimanali e temperature T1-T3
-  python3 tools/read_status.py details    vacanze, manuale a tempo, comunicazione, Wi-Fi
+Usage:
+  python3 tools/read_status.py            status, one step at a time
+  python3 tools/read_status.py programs   weekly programs and T1-T3 temperatures
+  python3 tools/read_status.py details    holidays, timed manual, communication, Wi-Fi
 """
 
 import datetime
@@ -15,7 +15,7 @@ import urllib.request
 
 BASE_URL = "https://ws.vemer.it"
 INVALID_SESSION = 11
-# Solo questi campi vengono stampati: token, nomi e identificativi restano nascosti.
+# Only these fields are printed: tokens, names and identifiers stay hidden.
 SAFE_FIELDS = {
     "StatusCode",
     "DeviceType",
@@ -76,11 +76,11 @@ DETAIL_FIELDS = (
     "flFunzionamentoUser",
 )
 STEPS = (
-    "così com'è adesso",
-    "in AUTOMATICO (programma), impostato dall'app",
-    "in MANUALE senza scadenza, impostato dall'app",
-    "SPENTO, impostato dall'app",
-    "con la temperatura cambiata dal PANNELLO del termostato",
+    "as it is now",
+    "in AUTO (program), set from the app",
+    "in MANUAL with no expiry, set from the app",
+    "OFF, set from the app",
+    "after changing the temperature on its PANEL",
 )
 
 
@@ -99,7 +99,7 @@ def safe(reply):
 
 
 class Session:
-    """Sessione Vemer, ricreata quando un altro login la invalida."""
+    """Vemer session, recreated when another login invalidates it."""
 
     def __init__(self, user, password):
         self._credentials = {"User": user, "Password": password}
@@ -108,14 +108,14 @@ class Session:
     def _login(self):
         reply = post("User/Login", self._credentials)
         if reply.get("StatusCode") != 0 or not reply.get("tokenGUID"):
-            raise SystemExit(f"Login rifiutato: codice {reply.get('StatusCode')}")
+            raise SystemExit(f"Login refused: code {reply.get('StatusCode')}")
         self._auth = {key: reply[key] for key in ("idUtente", "tokenGUID")}
 
     def read(self, operation, service="Mithos", **params):
         path = f"{service}/{operation}"
         reply = post(path, {**self._auth, **params})
         if reply.get("StatusCode") == INVALID_SESSION:
-            print("Sessione persa: rifaccio il login (l'app verrà scollegata).")
+            print("Session lost: logging in again (the app will be signed out).")
             self._login()
             reply = post(path, {**self._auth, **params})
         return reply
@@ -125,7 +125,7 @@ def show(session, devices):
     for number, device in enumerate(devices, 1):
         for operation in ("GetStatus", "GetMithosSettings"):
             reply = session.read(operation, idMithos=device["Id"])
-            print(f"Termostato {number}, {operation}:")
+            print(f"Thermostat {number}, {operation}:")
             print(json.dumps(safe(reply), indent=2, sort_keys=True))
 
 
@@ -137,7 +137,7 @@ def show_programs(session, devices):
             for key, value in settings.items()
             if key.startswith(("vlTWinter", "vlTSummer"))
         }
-        print(f"Temperature del termostato {number}:")
+        print(f"Temperatures of thermostat {number}:")
         print(json.dumps(levels, indent=2, sort_keys=True))
     programs = session.read("GetUserPrograms", service="Program").get("Programs") or []
     for number, summary in enumerate(programs, 1):
@@ -145,21 +145,21 @@ def show_programs(session, devices):
             "GetUserProgram", service="Program", idProgramma=summary["id"]
         )
         program = reply.get("Program") or {}
-        season = "estate" if program.get("flSummer") else "inverno"
+        season = "summer" if program.get("flSummer") else "winter"
         default = program.get("flProgrammaDefault")
-        print(f"\nProgramma {number} ({season}, predefinito: {default})")
+        print(f"\nProgram {number} ({season}, default: {default})")
         days = {}
         for detail in program.get("Details") or []:
             slot = "{vlOra}+{vlOffset}={cdTSetPoint}".format(**detail)
             days.setdefault(detail["cdGiorno"], []).append(slot)
         for day, slots in days.items():
-            print(f"  giorno {day}: {' '.join(slots)}")
+            print(f"  day {day}: {' '.join(slots)}")
 
 
 def show_details(session, devices):
     today = datetime.date.today()
     for number, device in enumerate(devices, 1):
-        print(f"Dettagli del termostato {number}:")
+        print(f"Details of thermostat {number}:")
         for operation in (
             "GetStatus",
             "GetMithosSettings",
@@ -173,7 +173,7 @@ def show_details(session, devices):
             "ViewYearHolidays", service="Holidays", idMithos=device["Id"]
         )
         code, dates = reply.get("StatusCode"), reply.get("Dates")
-        print(f"  vacanze, anno: codice {code}, {dates}")
+        print(f"  holidays, year: code {code}, {dates}")
         for offset in range(12):
             years, month = divmod(today.month - 1 + offset, 12)
             period = {"Year": today.year + years, "Month": month + 1}
@@ -185,15 +185,15 @@ def show_details(session, devices):
             )
             code, dates = reply.get("StatusCode"), reply.get("Dates")
             if code != 0 or dates:
-                print(f"  vacanze, {period}: codice {code}, {dates}")
+                print(f"  holidays, {period}: code {code}, {dates}")
 
 
 def main(arguments=()):
-    user = input("Email Vemer: ").strip()
+    user = input("Vemer email: ").strip()
     session = Session(user, getpass.getpass())
     groups = session.read("GetMithosListV3").get("List") or []
     devices = [device for group in groups for device in group.get("List") or []]
-    print(f"Termostati trovati: {len(devices)}")
+    print(f"Thermostats found: {len(devices)}")
     for device in devices:
         print(json.dumps(safe(device), sort_keys=True))
 
@@ -202,16 +202,16 @@ def main(arguments=()):
         return
     if "details" in arguments:
         show_details(session, devices)
-        print("\nFatto.")
+        print("\nDone.")
         return
 
     for step in STEPS:
-        answer = input(f"\nMetti il termostato {step}. Invio = leggi, s = salta: ")
+        answer = input(f"\nThermostat {step}. Enter = read, s = skip: ")
         if answer.strip().lower() == "s":
             continue
         print(f"=== {step} ===")
         show(session, devices)
-    print("\nFatto.")
+    print("\nDone.")
 
 
 if __name__ == "__main__":

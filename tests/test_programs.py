@@ -32,7 +32,7 @@ async def save(hass, **data):
 
 
 async def test_get_programs_uses_cached_data(hass, vemer, entry):
-    """Aprire la scheda non deve scollegare l'app."""
+    """Opening the card must not sign the app out."""
     await setup(hass, entry)
     calls = len(vemer.calls)
     result = await get_programs(hass)
@@ -40,8 +40,8 @@ async def test_get_programs_uses_cached_data(hass, vemer, entry):
     assert result["active_program_id"] == 5
     assert result["temperatures"] == {"T1": 16.0, "T2": 18.5, "T3": 20.0}
     assert result["programs"] == [
-        {"id": 5, "name": "Lavoro", "editable": True, "week": OLD},
-        {"id": 7, "name": "Vacanza", "editable": False, "week": OLD},
+        {"id": 5, "name": "Work", "editable": True, "week": OLD},
+        {"id": 7, "name": "Holiday", "editable": False, "week": OLD},
     ]
 
 
@@ -49,7 +49,7 @@ async def test_save_active_program_and_apply(hass, vemer, entry):
     await setup(hass, entry)
     await save(hass, expected_week=OLD)
     sent = vemer.sent("SaveUserProgram")[0]["Program"]
-    assert sent["deDescrizione"] == "Lavoro"
+    assert sent["deDescrizione"] == "Work"
     assert len(sent["Details"]) == 168
     assert sent["Details"][6] == {
         "cdGiorno": 1,
@@ -80,7 +80,7 @@ async def test_save_refuses_program_changed_in_app(hass, vemer, entry):
 
 @pytest.mark.parametrize("program_id", [7, 8, 99])
 async def test_save_refuses_other_programs(hass, vemer, entry, program_id):
-    """Predefinito, di un'altra stagione, inesistente."""
+    """Default, from another season, missing."""
     await setup(hass, entry)
     with pytest.raises(ServiceValidationError):
         await save(hass, program_id=program_id)
@@ -102,14 +102,14 @@ async def test_program_the_grid_cannot_show(hass, vemer, entry, change):
     vemer.programs[0]["Details"][0].update(change)
     await setup(hass, entry)
     assert [p["id"] for p in (await get_programs(hass))["programs"]] == [7]
-    assert "Lavoro" in hass.states.get(ENTITY).attributes["preset_modes"]
+    assert "Work" in hass.states.get(ENTITY).attributes["preset_modes"]
 
 
 async def test_unreadable_schedule_keeps_menu(hass, vemer, entry):
     vemer.errors["GetUserProgram"] = 5
     await setup(hass, entry)
     assert (await get_programs(hass))["programs"] == []
-    assert hass.states.get(ENTITY).attributes["preset_modes"] == ["Lavoro", "Vacanza"]
+    assert hass.states.get(ENTITY).attributes["preset_modes"] == ["Work", "Holiday"]
     with pytest.raises(HomeAssistantError):
         await save(hass)
 
@@ -162,7 +162,7 @@ async def test_create_program_for_current_season(hass, vemer, entry):
     assert vemer.sent("CreateUserProgram")[0]["Program"]["flSummer"] is True
 
 
-@pytest.mark.parametrize("name", ["", "  ", "Lavoro"])
+@pytest.mark.parametrize("name", ["", "  ", "Work"])
 async def test_create_refuses_empty_or_used_name(hass, vemer, entry, name):
     await setup(hass, entry)
     with pytest.raises((Invalid, ServiceValidationError)):
@@ -187,11 +187,11 @@ async def delete(hass, program_id):
 
 
 async def test_delete_program(hass, vemer, entry):
-    vemer.programs.append(program(6, "Vecchio"))
+    vemer.programs.append(program(6, "Old"))
     await setup(hass, entry)
     await delete(hass, 6)
     assert vemer.sent("DeleteUserProgram")[0]["idProgramma"] == 6
-    assert hass.states.get(ENTITY).attributes["preset_modes"] == ["Lavoro", "Vacanza"]
+    assert hass.states.get(ENTITY).attributes["preset_modes"] == ["Work", "Holiday"]
 
 
 @pytest.mark.parametrize("program_id", [7, 8, 99])
@@ -206,11 +206,11 @@ async def test_delete_refuses_default_and_other_programs(
 
 @pytest.mark.parametrize("field", ["idProgramma", "idUltimoProgrammaWinter"])
 async def test_delete_refuses_program_used_by_any_thermostat(hass, vemer, entry, field):
-    """I programmi sono dell'account; lo stato si rilegge, l'app può averlo cambiato."""
-    vemer.programs.append(program(6, "Vecchio"))
+    """Programs belong to the account; the app may have changed the status."""
+    vemer.programs.append(program(6, "Old"))
     vemer.statuses[2] = dict(vemer.statuses[1])
     await setup(hass, entry)
     vemer.statuses[2] |= {field: 6}
-    with pytest.raises(ServiceValidationError, match="in uso"):
+    with pytest.raises(ServiceValidationError, match="in use"):
         await delete(hass, 6)
     assert not vemer.sent("DeleteUserProgram")

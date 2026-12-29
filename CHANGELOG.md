@@ -1,46 +1,49 @@
 # Changelog
 
-Le versioni seguono [Semantic Versioning](https://semver.org/lang/it/).
+Versions follow [Semantic Versioning](https://semver.org/).
+
+## 0.6.1
+
+- 🌍 Error messages are now in English, and so are the names of holidays in the calendar.
 
 ## 0.6.0
 
-- ✏️ La scheda dei programmi si apre in sola visualizzazione: gli orari si cambiano solo dopo
-  aver premuto **Modifica**, così scorrendo col dito non si toccano per sbaglio.
+- ✏️ The program card opens in view mode: hours only change after pressing **Edit**, so scrolling
+  with a finger no longer changes them by mistake.
 
 ## 0.5.0
 
-- 🔄 Pulsante nella scheda dei programmi e azione `vemer.refresh` per rileggere subito da Vemer,
-  senza aspettare i 15 minuti di pausa dopo l'uso dell'app.
-- 📍 L'ora corrente è bordata nella griglia anche in manuale, da spento e negli altri programmi.
+- 🔄 Button on the program card and `vemer.refresh` action to reload from Vemer right away,
+  without waiting for the 15-minute pause after using the app.
+- 📍 The current hour is outlined in the grid in manual mode, when off and in the other programs
+  too.
 
 ## 0.4.0
 
-- 🎨 Scheda ridisegnata con i componenti di Home Assistant, con le fasce orarie e le loro
-  temperature.
-- 📍 Ora e giorno correnti evidenziati, e la casella in uso quando il programma è attivo.
-- ➕ Creazione di un programma, anche come copia di uno predefinito, e azione
-  `vemer.create_program`.
-- ☀️ Cambio di stagione dalla scheda o con la nuova entità **Stagione**.
-- 🗑️ Eliminazione dei programmi dalla scheda o con `vemer.delete_program`.
-- 🌴 Calendario **Vacanze** per ogni termostato.
-- ⏱️ Azione `vemer.set_manual` per una temperatura a tempo.
-- 📶 Sensori **Ultima comunicazione** e **Segnale Wi-Fi**, e firmware nella pagina del
-  dispositivo.
-- 🐛 Il termostato non risulta più non disponibile tra una sincronizzazione oraria e l'altra.
-- 🐛 La scheda non dà più errore quando si carica prima di Home Assistant.
+- 🎨 Card redesigned with Home Assistant components, showing the time slots and their
+  temperatures.
+- 📍 Current hour and day highlighted, and the cell in use when the program is running.
+- ➕ Create a program, also as a copy of a default one, and `vemer.create_program` action.
+- ☀️ Change season from the card or with the new **Season** entity.
+- 🗑️ Delete programs from the card or with `vemer.delete_program`.
+- 🌴 **Holidays** calendar for each thermostat.
+- ⏱️ `vemer.set_manual` action to hold a temperature for a limited time.
+- 📶 **Last communication** and **Wi-Fi signal** sensors, and firmware on the device page.
+- 🐛 The thermostat no longer becomes unavailable between one hourly sync and the next.
+- 🐛 The card no longer fails when it loads before Home Assistant.
 
 ## 0.3.0
 
-- 🗓️ Scheda **Vemer: programma settimanale** per modificare gli orari dei programmi.
-- 🌡️ Modifica delle temperature T1, T2 e T3 della stagione, dalla scheda.
-- ⚙️ Azioni `vemer.get_programs`, `vemer.save_program` e `vemer.set_temperatures`.
-- 🖼️ Icona nelle due dimensioni richieste da Home Assistant.
+- 🗓️ **Vemer: weekly program** card to edit the schedule of the programs.
+- 🌡️ Change the T1, T2 and T3 temperatures of the season from the card.
+- ⚙️ `vemer.get_programs`, `vemer.save_program` and `vemer.set_temperatures` actions.
+- 🖼️ Icon in the two sizes required by Home Assistant.
 
 ## 0.2.0
 
-- 📋 Scelta del programma dalla scheda del termostato.
-- 🖼️ Icona Vemer.
+- 📋 Pick the program from the thermostat dialog.
+- 🖼️ Vemer icon.
 
 ## 0.1.0
 
-- 🎉 Prima versione: temperatura, accensione, spegnimento, automatico e manuale.
+- 🎉 First version: temperature, on, off, auto and manual.

@@ -1,4 +1,4 @@
-"""Stagione dei cronotermostati Vemer."""
+"""Season of the Vemer thermostats."""
 
 from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
@@ -7,7 +7,7 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from .coordinator import VemerConfigEntry, VemerCoordinator
 from .entity import VemerEntity
 
-# I comandi passano già uno alla volta dal client.
+# The client already sends one command at a time.
 PARALLEL_UPDATES = 0
 
 SUMMER = "summer"
@@ -19,7 +19,7 @@ async def async_setup_entry(
     entry: VemerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Crea la scelta della stagione per ogni termostato."""
+    """Create the season selector of each thermostat."""
     coordinator = entry.runtime_data
     async_add_entities(
         VemerSeason(coordinator, device_id, name)
@@ -28,7 +28,7 @@ async def async_setup_entry(
 
 
 class VemerSeason(VemerEntity, SelectEntity):
-    """Estate usa il raffrescamento, inverno il riscaldamento."""
+    """Season selector: summer uses cooling, winter uses heating."""
 
     _attr_translation_key = "season"
     _attr_options = [WINTER, SUMMER]  # noqa: RUF012
@@ -36,15 +36,15 @@ class VemerSeason(VemerEntity, SelectEntity):
     def __init__(
         self, coordinator: VemerCoordinator, device_id: int, name: str
     ) -> None:
-        """Associa l'entità al termostato."""
+        """Bind the entity to its thermostat."""
         super().__init__(coordinator, device_id, name)
         self._attr_unique_id = f"{device_id}_season"
 
     @property
     def current_option(self) -> str:
-        """Stagione impostata."""
+        """Return the current season."""
         return SUMMER if self._status.get("flSummerUser") else WINTER
 
     async def async_select_option(self, option: str) -> None:
-        """Cambia stagione."""
+        """Change the season."""
         await self._send(self.coordinator.client.set_season, option == SUMMER)

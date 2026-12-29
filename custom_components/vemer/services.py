@@ -1,4 +1,4 @@
-"""Azioni per leggere e modificare i programmi."""
+"""Actions to read and change the programs."""
 
 from datetime import timedelta
 
@@ -26,7 +26,7 @@ MANUAL_DURATION_SCHEMA = probatio.All(
 
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
-    """Registra le azioni."""
+    """Register the actions."""
     async_register_platform_entity_service(
         hass,
         DOMAIN,

@@ -31,7 +31,7 @@ async def create(hass, **data):
     await hass.services.async_call(
         "calendar",
         "create_event",
-        {"entity_id": calendar(hass), "summary": "Mare", **data},
+        {"entity_id": calendar(hass), "summary": "Beach", **data},
         blocking=True,
     )
 
@@ -63,20 +63,20 @@ async def test_calendar_is_on_during_the_holiday(hass, vemer, entry):
 
 
 async def test_create_with_thermostat_offline(hass, vemer, entry):
-    """Vemer registra le vacanze anche se il termostato è scollegato."""
+    """Vemer stores holidays even if the thermostat is offline."""
     vemer.statuses[1]["flRitardoComunicazione"] = True
     await setup(hass, entry)
     await create(hass, start_date="2027-02-01", end_date="2027-02-03")
     sent = vemer.sent("SaveHolidayFlutter")[0]
     assert sent["idMithos"] == 1
-    # Per Home Assistant la fine è esclusa, per Vemer è compresa.
+    # Home Assistant excludes the end date, Vemer includes it.
     assert (sent["dtVacanzaFrom"], sent["dtVacanzaTo"]) == ("2027-02-01", "2027-02-02")
     assert ("2027-02-01", "2027-02-03") in await events(hass)
 
 
 async def test_create_refuses_hours(hass, vemer, entry):
     await setup(hass, entry)
-    with pytest.raises(HomeAssistantError, match="giorni interi"):
+    with pytest.raises(HomeAssistantError, match="whole days"):
         await create(
             hass,
             start_date_time="2027-02-01 10:00:00",
@@ -95,7 +95,7 @@ async def test_create_reports_missing_dates(hass, vemer, entry, monkeypatch):
             {"StatusCode": 0} if name == "SaveHolidayFlutter" else reply(name, data)
         ),
     )
-    with pytest.raises(HomeAssistantError, match="non corrispondono"):
+    with pytest.raises(HomeAssistantError, match="do not match"):
         await create(hass, start_date="2027-02-01", end_date="2027-02-03")
 
 
@@ -119,5 +119,5 @@ async def test_delete_refuses_unknown_event(hass, vemer, entry, hass_ws_client):
 async def test_unreadable_holidays_do_not_hide_the_thermostat(hass, vemer, entry):
     vemer.errors["ViewYearHolidays", 1] = 5
     await setup(hass, entry)
-    assert hass.states.get("climate.casa_1").state == "auto"
+    assert hass.states.get("climate.home_1").state == "auto"
     assert await events(hass) == []

@@ -1,4 +1,4 @@
-"""Configurazione dall'interfaccia."""
+"""Setup from the user interface."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -29,12 +29,12 @@ REAUTH_SCHEMA = probatio.Schema({probatio.Required(CONF_PASSWORD): PASSWORD_FIEL
 
 
 class VemerConfigFlow(ConfigFlow, domain=DOMAIN):
-    """Chiede e verifica le credenziali."""
+    """Ask for the credentials and check them."""
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Aggiunge un account."""
+        """Add an account."""
         errors: dict[str, str] = {}
         if user_input is not None:
             errors = await self._try_login(user_input)
@@ -52,13 +52,13 @@ class VemerConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth(
         self, entry_data: Mapping[str, Any]
     ) -> ConfigFlowResult:
-        """Password non più valida."""
+        """The password is no longer valid."""
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Chiede la nuova password."""
+        """Ask for the new password."""
         entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
         if user_input is not None:

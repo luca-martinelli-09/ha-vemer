@@ -1,4 +1,4 @@
-"""Lettura periodica dei termostati."""
+"""Periodic reading of the thermostats."""
 
 import logging
 from datetime import date, datetime
@@ -25,14 +25,14 @@ type VemerConfigEntry = ConfigEntry[VemerCoordinator]
 
 
 class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
-    """Stato di tutti i termostati dell'account, per id."""
+    """Status of every thermostat of the account, by id."""
 
     config_entry: VemerConfigEntry
 
     def __init__(
         self, hass: HomeAssistant, entry: VemerConfigEntry, client: VemerClient
     ) -> None:
-        """Collega il client all'aggiornamento periodico."""
+        """Bind the client to the periodic update."""
         super().__init__(
             hass,
             _LOGGER,
@@ -48,12 +48,12 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
         self._paused_until: datetime | None = None
 
     def resume(self) -> None:
-        """Termina la pausa: un comando ha riaperto la sessione."""
+        """End the pause: a command reopened the session."""
         self._paused_until = None
 
     async def reload(self) -> None:
-        """Rilegge subito tutto, anche in pausa: se serve scollega l'app."""
-        # Una pausa già scaduta fa rientrare e rileggere programmi e vacanze.
+        """Reload everything now, even while paused: signs the app out if needed."""
+        # An expired pause triggers a new login and reloads programs and holidays.
         self._paused_until = dt_util.utcnow()
         await self.async_refresh()
         if not self.last_update_success:
@@ -68,27 +68,27 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
             raise UpdateFailed(str(err)) from err
 
     async def _async_update_data(self) -> dict[int, Json]:
-        """Legge i termostati, lasciando la sessione all'app se è in uso."""
+        """Read the thermostats, leaving the session to the app while it is in use."""
         now = dt_util.utcnow()
         if self._paused_until and now < self._paused_until:
             return self.data
         try:
-            # Ogni login scollega l'app: rientra solo all'avvio o a pausa finita.
+            # Every login signs the app out: only log in at startup or after a pause.
             relogin = self.data is None or self._paused_until is not None
             statuses = await self._read_all(relogin=relogin)
             if relogin:
-                # Si modificano dall'app: li rilegge dopo ogni suo uso.
+                # The app can change them: reload them each time it has been used.
                 await self.read_programs()
                 await self.read_holidays()
         except VemerSessionLostError:
-            _LOGGER.info("App Vemer in uso: letture sospese per %s", APP_PAUSE)
+            _LOGGER.info("Vemer app in use: updates paused for %s", APP_PAUSE)
             self._paused_until = now + APP_PAUSE
             return self.data
         self._paused_until = None
         return statuses
 
     async def read_programs(self) -> None:
-        """Rilegge programmi e temperature; se fallisce il termostato resta usabile."""
+        """Reload programs and temperatures; on failure the thermostat stays usable."""
         try:
             self.programs = await self.client.get_programs()
             self.programs = [
@@ -100,20 +100,20 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
                 for device_id in self.devices
             }
         except VemerError as err:
-            _LOGGER.warning("Programmi non leggibili: %s", err)
+            _LOGGER.warning("Cannot read the programs: %s", err)
 
     async def read_holidays(self) -> None:
-        """Rilegge le vacanze; se fallisce il termostato resta usabile."""
+        """Reload the holidays; on failure the thermostat stays usable."""
         try:
             self.holidays = {
                 device_id: await self.client.get_holidays(device_id)
                 for device_id in self.devices
             }
         except VemerError as err:
-            _LOGGER.warning("Vacanze non leggibili: %s", err)
+            _LOGGER.warning("Cannot read the holidays: %s", err)
 
     async def _read_wifi_signal(self, device_id: int, status: Json) -> int | None:
-        """Il segnale cambia solo quando il termostato comunica."""
+        """Read the signal, which only changes when the thermostat communicates."""
         previous = (self.data or {}).get(device_id, {})
         field = "dtLastCommunicationUTC"
         if previous and previous.get(field) == status.get(field):
@@ -124,7 +124,7 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
         except VemerSessionLostError:
             raise
         except VemerError as err:
-            _LOGGER.debug("Segnale Wi-Fi di %s non leggibile: %s", device_id, err)
+            _LOGGER.debug("Cannot read the Wi-Fi signal of %s: %s", device_id, err)
             return None
 
     async def _read_all(self, *, relogin: bool) -> dict[int, Json]:
@@ -142,5 +142,5 @@ class VemerCoordinator(DataUpdateCoordinator[dict[int, Json]]):
             except VemerConnectionError as err:
                 raise UpdateFailed(str(err)) from err
             except VemerError as err:
-                _LOGGER.warning("Termostato %s non leggibile: %s", device_id, err)
+                _LOGGER.warning("Cannot read thermostat %s: %s", device_id, err)
         return statuses

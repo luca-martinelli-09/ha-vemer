@@ -1,5 +1,5 @@
-// Home Assistant sostituisce customElements e HTMLElement mentre si avvia: definita
-// prima, la scheda andrebbe persa ("Custom element doesn't exist").
+// Home Assistant replaces customElements and HTMLElement while starting: if defined
+// earlier, the card would be lost ("Custom element doesn't exist").
 await customElements.whenDefined("home-assistant");
 
 const LEVELS = ["T1", "T2", "T3"];
@@ -7,7 +7,7 @@ const DAYS = 7;
 const HOURS = 24;
 const MIN_TEMP = 5;
 const MAX_TEMP = 35;
-// Meno del lato più corto di una cella, così il trascinamento non ne salta.
+// Less than the shortest side of a cell, so that dragging skips none.
 const DRAG_STEP = 8;
 
 const STRINGS = {
@@ -131,7 +131,7 @@ const STYLE = `
   .end { margin-right: 1px; border-top-right-radius: var(--radius); border-bottom-right-radius: var(--radius); }
   .start.end { padding: 0; overflow: hidden; text-align: center; }
   .cell:not(.start) { margin-left: -0.5px; box-shadow: inset 1px 0 rgb(0 0 0 / 12%); }
-  /* Doppio bordo, chiaro e scuro: si vede su tutti i livelli e in entrambi i temi. */
+  /* Double outline, light and dark: visible on every level and in both themes. */
   .cell.now { position: relative; z-index: 1; overflow: visible; }
   .cell.now::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -149,7 +149,7 @@ const STYLE = `
   @container (max-width: 760px) {
     .start.end { font-size: 0; }
   }
-  /* Su schermi stretti i giorni diventano colonne, così le celle restano toccabili. */
+  /* On narrow screens days become columns, so cells stay large enough to tap. */
   @container (max-width: 560px) {
     .grid { --transposed: 1; column-gap: 4px; row-gap: 0; grid-template: auto repeat(24, 26px) / auto repeat(7, minmax(0, 1fr)); }
     .hour { grid-row: calc(var(--hour) + 2); grid-column: 1; padding-right: 8px; text-align: right; }
@@ -164,7 +164,7 @@ const STYLE = `
 
 const copyWeek = (week) => week.map((day) => [...day]);
 
-/** Carica i componenti di Home Assistant, che arrivano solo quando servono. */
+/** Load the Home Assistant components, which are only fetched when needed. */
 async function loadComponents() {
   const helpers = await window.loadCardHelpers();
   const needed = ["ha-form", "ha-expansion-panel", "ha-alert"];
@@ -240,7 +240,7 @@ class VemerProgramCard extends HTMLElement {
       season,
     ]);
     this.#markNow();
-    // Le modifiche non salvate hanno la precedenza: ricarica dopo Salva o Annulla.
+    // Unsaved changes come first: reload after Save or Cancel.
     if (key === this.#entityKey || this.#dirty || this.#busy) return;
     this.#entityKey = key;
     this.#load();
@@ -254,12 +254,12 @@ class VemerProgramCard extends HTMLElement {
     return this.#weekDirty || Object.keys(this.#temperatures).length > 0;
   }
 
-  /** Gli orari cambiano solo in modifica: scorrendo col dito non si tocca nulla. */
+  /** Hours only change while editing: scrolling with a finger is safe. */
   get #editable() {
     return this.#editing && Boolean(this.#program?.editable) && !this.#busy;
   }
 
-  /** Blocca ciò che farebbe perdere le modifiche in corso. */
+  /** Lock whatever would discard the changes in progress. */
   get #locked() {
     return this.#editing || this.#dirty || this.#busy;
   }
@@ -326,7 +326,7 @@ class VemerProgramCard extends HTMLElement {
     this.#update();
   }
 
-  /** Esegue un'azione bloccando la scheda; restituisce false se fallisce. */
+  /** Run an action while locking the card; return false if it fails. */
   async #run(action, doneKey) {
     this.#busy = true;
     this.#error = "";
@@ -337,7 +337,7 @@ class VemerProgramCard extends HTMLElement {
       await this.#load();
       if (!this.#error) this.#notify(this.#text(doneKey));
     } catch (error) {
-      // Prefisso aggiunto da Home Assistant, sempre in inglese.
+      // Prefix added by Home Assistant, always in English.
       message = error.message.replace(/^Validation error: /, "");
     }
     this.#busy = false;
@@ -534,7 +534,7 @@ class VemerProgramCard extends HTMLElement {
         </div>
       </ha-card>`;
     const $ = (selector) => root.querySelector(selector);
-    // Senza uno schema ha-form va in errore finché non arrivano i dati.
+    // Without a schema ha-form throws until the data arrives.
     for (const form of root.querySelectorAll("ha-form")) form.schema = [];
     $("h2").textContent = this.#text("title");
     $(".new span").textContent = this.#text("new");
@@ -587,7 +587,7 @@ class VemerProgramCard extends HTMLElement {
     $(".edit").addEventListener("click", () => {
       this.#editing = true;
       this.#update();
-      // Il pulsante premuto sparisce: sposta il focus per chi usa la tastiera.
+      // The pressed button disappears: move the focus for keyboard users.
       this.#cells
         .find((cell) => cell.tabIndex === 0)
         .focus({ preventScroll: true });
@@ -647,7 +647,7 @@ class VemerProgramCard extends HTMLElement {
     grid.addEventListener("lostpointercapture", () => {
       this.#dragPoint = null;
     });
-    // Invio e Spazio generano un click.
+    // Enter and Space trigger a click.
     grid.addEventListener("click", (event) =>
       this.#paint(event.target.closest(".cell")),
     );
@@ -655,7 +655,7 @@ class VemerProgramCard extends HTMLElement {
   }
 
   #dayName(day, weekday) {
-    // Il 1° gennaio 2024 era un lunedì, il giorno 1 di Vemer.
+    // 1 January 2024 was a Monday, day 1 for Vemer.
     return new Date(2024, 0, 1 + day).toLocaleDateString(this.#hass.language, {
       weekday,
     });
@@ -777,7 +777,7 @@ class VemerProgramCard extends HTMLElement {
     }));
     levels.style.setProperty(
       "--control-select-color",
-      // Il testo del selettore è bianco: scurisce il colore perché resti leggibile.
+      // The selector text is white: darken the color to keep it readable.
       `color-mix(in srgb, var(--${this.#level.toLowerCase()}-color) 55%, black)`,
     );
     $(".grid").classList.toggle("readonly", !this.#editable);
@@ -798,7 +798,7 @@ class VemerProgramCard extends HTMLElement {
     this.#markNow();
   }
 
-  /** Evidenzia l'ora corrente, qualunque sia il programma mostrato. */
+  /** Highlight the current hour, whichever program is shown. */
   #markNow() {
     const now = new Date().toLocaleString("en-GB", {
       timeZone: this.#hass.config.time_zone,

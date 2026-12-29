@@ -1,4 +1,4 @@
-"""Entità clima dei cronotermostati Vemer."""
+"""Climate entity of the Vemer thermostats."""
 
 from datetime import timedelta
 from typing import Any
@@ -21,10 +21,10 @@ from .coordinator import VemerConfigEntry, VemerCoordinator
 from .entity import VemerEntity
 from .programs import LEVELS, Week, program_with_week, week_from_program
 
-# I comandi passano già uno alla volta dal client.
+# The client already sends one command at a time.
 PARALLEL_UPDATES = 0
 
-# Li aggiorna Vemer da sola: dopo un salvataggio possono cambiare.
+# Vemer updates these on its own: they can change after a save.
 VOLATILE_SETTINGS = {"flToFlush", "vlCounterTemporizzazioni"}
 
 
@@ -33,7 +33,7 @@ async def async_setup_entry(
     entry: VemerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Crea un'entità per termostato."""
+    """Create one entity per thermostat."""
     coordinator = entry.runtime_data
     async_add_entities(
         VemerClimate(coordinator, device_id, name)
@@ -42,7 +42,7 @@ async def async_setup_entry(
 
 
 class VemerClimate(VemerEntity, ClimateEntity):
-    """Un cronotermostato."""
+    """A programmable thermostat."""
 
     _attr_name = None
     _attr_temperature_unit = UnitOfTemperature.CELSIUS
@@ -53,7 +53,7 @@ class VemerClimate(VemerEntity, ClimateEntity):
     def __init__(
         self, coordinator: VemerCoordinator, device_id: int, name: str
     ) -> None:
-        """Associa l'entità al termostato."""
+        """Bind the entity to its thermostat."""
         super().__init__(coordinator, device_id, name)
         self._attr_unique_id = str(device_id)
 
@@ -63,7 +63,7 @@ class VemerClimate(VemerEntity, ClimateEntity):
 
     @property
     def supported_features(self) -> ClimateEntityFeature:
-        """I programmi compaiono solo se l'account ne ha."""
+        """Return the features; programs only appear if the account has any."""
         features = (
             ClimateEntityFeature.TARGET_TEMPERATURE
             | ClimateEntityFeature.TURN_ON
@@ -75,10 +75,10 @@ class VemerClimate(VemerEntity, ClimateEntity):
 
     @property
     def _programs(self) -> dict[str, int]:
-        """Programmi della stagione attuale: nome -> id."""
+        """Programs of the current season: name -> id."""
         summer = bool(self._status.get("flSummerUser"))
         programs = [
-            (program.get("deDescrizione") or "Programma", program["id"])
+            (program.get("deDescrizione") or "Program", program["id"])
             for program in self.coordinator.programs
             if bool(program.get("flSummer")) == summer
         ]
@@ -90,12 +90,12 @@ class VemerClimate(VemerEntity, ClimateEntity):
 
     @property
     def preset_modes(self) -> list[str]:
-        """Nomi dei programmi disponibili."""
+        """Return the names of the available programs."""
         return list(self._programs)
 
     @property
     def preset_mode(self) -> str | None:
-        """Programma in corso, se il termostato ne segue uno."""
+        """Return the running program, if the thermostat is following one."""
         if self.hvac_mode != HVACMode.AUTO:
             return None
         active = self._status.get("idProgramma")
@@ -105,12 +105,12 @@ class VemerClimate(VemerEntity, ClimateEntity):
 
     @property
     def hvac_modes(self) -> list[HVACMode]:
-        """Il manuale segue la stagione impostata sul termostato."""
+        """Return the modes; manual follows the season set on the thermostat."""
         return [HVACMode.OFF, HVACMode.AUTO, self._manual_mode]
 
     @property
     def hvac_mode(self) -> HVACMode | None:
-        """Modalità attuale; None se il codice non è noto."""
+        """Return the current mode; None if the code is unknown."""
         match self._status.get("cdStatoUser"):
             case Mode.PROGRAM:
                 return HVACMode.AUTO
@@ -123,7 +123,7 @@ class VemerClimate(VemerEntity, ClimateEntity):
 
     @property
     def hvac_action(self) -> HVACAction:
-        """Cosa sta facendo l'impianto."""
+        """Return what the heating or cooling system is doing."""
         if self._status.get("flCaldaiaON"):
             return HVACAction.HEATING
         if self._status.get("flRefrigeratoreON"):
@@ -132,12 +132,12 @@ class VemerClimate(VemerEntity, ClimateEntity):
 
     @property
     def current_temperature(self) -> float | None:
-        """Temperatura ambiente."""
+        """Return the room temperature."""
         return self._status.get("vlTInterna")
 
     @property
     def target_temperature(self) -> float | None:
-        """Temperatura richiesta, o quella che il programma sta applicando."""
+        """Return the requested temperature, or the one the program is applying."""
         status = self._status
         running_program = (
             status.get("cdStatoUser") == status.get("cdStatoMithos") == Mode.PROGRAM
@@ -153,7 +153,7 @@ class VemerClimate(VemerEntity, ClimateEntity):
         return temperature
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        """Cambia modalità."""
+        """Change the mode."""
         client = self.coordinator.client
         if hvac_mode == HVACMode.OFF:
             await self._send(client.turn_off)
@@ -161,20 +161,20 @@ class VemerClimate(VemerEntity, ClimateEntity):
             await self._send(client.set_program, self._last_program())
         else:
             if self._manual_temperature is None:
-                raise HomeAssistantError("Temperatura manuale non disponibile")
+                raise HomeAssistantError("Manual temperature not available")
             await self._send(client.set_manual, self._manual_temperature)
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
-        """Passa in manuale alla temperatura richiesta."""
+        """Switch to manual at the requested temperature."""
         hvac_mode = kwargs.get(ATTR_HVAC_MODE)
         if hvac_mode in (HVACMode.OFF, HVACMode.AUTO):
-            # Spento e programma non accettano una temperatura.
+            # Off and program modes do not accept a temperature.
             await self.async_set_hvac_mode(hvac_mode)
             return
         await self._send(self.coordinator.client.set_manual, kwargs[ATTR_TEMPERATURE])
 
     async def async_set_manual(self, temperature: float, duration: timedelta) -> None:
-        """Passa in manuale per un tempo limitato."""
+        """Switch to manual for a limited time."""
         await self._send(
             self.coordinator.client.set_manual,
             temperature,
@@ -182,17 +182,17 @@ class VemerClimate(VemerEntity, ClimateEntity):
         )
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
-        """Avvia il programma scelto."""
+        """Start the chosen program."""
         await self._send(
             self.coordinator.client.set_program, self._programs[preset_mode]
         )
 
     async def async_reload(self) -> None:
-        """Rilegge subito tutto da Vemer."""
+        """Reload everything from Vemer now."""
         await self.coordinator.reload()
 
     async def async_get_programs(self) -> Json:
-        """Restituisce i programmi della stagione, dagli ultimi dati letti."""
+        """Return the programs of the season, from the latest data read."""
         settings = self.coordinator.settings.get(self._device_id, {})
         programs = {program["id"]: program for program in self.coordinator.programs}
         return {
@@ -215,18 +215,18 @@ class VemerClimate(VemerEntity, ClimateEntity):
     async def async_save_program(
         self, program_id: int, week: Week, expected_week: Week | None = None
     ) -> None:
-        """Salva gli orari di un programma e lo riapplica se è in corso."""
+        """Save the schedule of a program and apply it again if it is running."""
         client = self.coordinator.client
         if program_id not in self._programs.values():
-            raise ServiceValidationError("Programma non trovato per questa stagione")
+            raise ServiceValidationError("Program not found for this season")
         program = await client.get_program(program_id)
         self.coordinator.resume()
         if program.get("flProgrammaDefault"):
-            raise ServiceValidationError("I programmi predefiniti sono in sola lettura")
+            raise ServiceValidationError("Default programs are read-only")
         if expected_week is not None and week_from_program(program) != expected_week:
             await self.coordinator.read_programs()
             raise ServiceValidationError(
-                "Il programma è cambiato nel frattempo: ricaricalo prima di salvare"
+                "The program has changed in the meantime: reload it before saving"
             )
         await client.save_program(program_with_week(program, week))
         await self.coordinator.read_programs()
@@ -236,9 +236,9 @@ class VemerClimate(VemerEntity, ClimateEntity):
             await self._send(client.set_program, program_id)
 
     async def async_create_program(self, name: str, week: Week) -> Json:
-        """Crea un programma per la stagione attuale, senza avviarlo."""
+        """Create a program for the current season, without starting it."""
         if name in self._programs:
-            raise ServiceValidationError(f"Esiste già un programma chiamato {name}")
+            raise ServiceValidationError(f"A program named {name} already exists")
         program = {
             "id": 0,
             "deDescrizione": name,
@@ -254,24 +254,24 @@ class VemerClimate(VemerEntity, ClimateEntity):
         return {"program_id": program_id}
 
     async def async_delete_program(self, program_id: int) -> None:
-        """Elimina un programma della stagione che nessun termostato sta usando."""
+        """Delete a program of the season that no thermostat is using."""
         client = self.coordinator.client
         if program_id not in self._programs.values():
-            raise ServiceValidationError("Programma non trovato per questa stagione")
+            raise ServiceValidationError("Program not found for this season")
         program = await client.get_program(program_id)
         if program.get("flProgrammaDefault"):
-            raise ServiceValidationError("I programmi predefiniti non si eliminano")
+            raise ServiceValidationError("Default programs cannot be deleted")
         self.coordinator.resume()
         for device_id in self.coordinator.devices:
             status = await client.get_status(device_id)
-            # L'ultimo programma della stagione riparte quando si torna in automatico.
+            # The last program of the season starts again when going back to auto.
             if program_id in (
                 status.get("idProgramma"),
                 status.get("idUltimoProgrammaWinter"),
                 status.get("idUltimoProgrammaSummer"),
             ):
                 raise ServiceValidationError(
-                    "Il programma è in uso: avviane prima un altro"
+                    "The program is in use: start another one first"
                 )
         await client.delete_program(program_id)
         await self.coordinator.read_programs()
@@ -280,13 +280,13 @@ class VemerClimate(VemerEntity, ClimateEntity):
     async def async_set_temperatures(
         self, expected_temperatures: Json | None = None, **temperatures: float
     ) -> None:
-        """Cambia T1-T3 della stagione, che valgono per tutti i suoi programmi.
+        """Change T1-T3 of the season, which apply to all its programs.
 
-        Vemer salva solo tutte le impostazioni insieme: le rilegge appena prima e
-        controlla dopo che le altre siano rimaste uguali.
+        Vemer only saves all the settings together: read them again right before, and
+        check afterwards that the others are unchanged.
         """
         if not temperatures:
-            raise ServiceValidationError("Indica almeno una temperatura")
+            raise ServiceValidationError("Provide at least one temperature")
         client = self.coordinator.client
         before = await client.get_settings(self._device_id)
         self.coordinator.resume()
@@ -295,10 +295,10 @@ class VemerClimate(VemerEntity, ClimateEntity):
             level: before.get(self._temperature_field(level)) for level in LEVELS
         }
         if None in current.values():
-            raise HomeAssistantError("Vemer non ha restituito le temperature attuali")
+            raise HomeAssistantError("Vemer did not return the current temperatures")
         if expected_temperatures is not None and current != expected_temperatures:
             raise ServiceValidationError(
-                "Le temperature sono cambiate nel frattempo: ricarica la scheda"
+                "The temperatures have changed in the meantime: reload the card"
             )
         wanted = before | {
             self._temperature_field(level.upper()): value
@@ -315,8 +315,8 @@ class VemerClimate(VemerEntity, ClimateEntity):
         ]
         if altered:
             raise HomeAssistantError(
-                "Dopo il salvataggio queste impostazioni non corrispondono, "
-                f"controllale nell'app Vemer: {', '.join(altered)}"
+                "These settings do not match after saving, "
+                f"check them in the Vemer app: {', '.join(altered)}"
             )
         await self.coordinator.async_refresh()
 
@@ -331,11 +331,11 @@ class VemerClimate(VemerEntity, ClimateEntity):
         }
 
     async def async_turn_on(self) -> None:
-        """Riaccende seguendo il programma."""
+        """Turn on, following the program."""
         await self.async_set_hvac_mode(HVACMode.AUTO)
 
     async def async_turn_off(self) -> None:
-        """Spegne."""
+        """Turn off."""
         await self.async_set_hvac_mode(HVACMode.OFF)
 
     def _last_program(self) -> int:
@@ -343,6 +343,6 @@ class VemerClimate(VemerEntity, ClimateEntity):
         program = self._status.get(f"idUltimoProgramma{season}")
         if not program:
             raise HomeAssistantError(
-                "Nessun programma per questa stagione: sceglilo prima dall'app Vemer"
+                "No program for this season: choose one in the Vemer app first"
             )
         return int(program)

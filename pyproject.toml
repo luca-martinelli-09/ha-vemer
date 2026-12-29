@@ -1,7 +1,7 @@
 [project]
 name = "ha-vemer"
-version = "0.6.0"
-description = "Cronotermostati Vemer in Home Assistant"
+version = "0.6.1"
+description = "Vemer programmable thermostats in Home Assistant"
 requires-python = ">=3.14.2"
 
 [dependency-groups]
@@ -16,7 +16,7 @@ dev = [
 
 [tool.uv]
 package = false
-# Le stesse versioni di homeassistant/package_constraints.txt.
+# Same versions as homeassistant/package_constraints.txt.
 constraint-dependencies = [
     "bleak==3.0.2",
     "bluetooth-auto-recovery==1.6.4",
@@ -33,7 +33,7 @@ select = ["ASYNC", "B", "C4", "E", "F", "I", "N", "PT", "RUF", "S", "SIM", "UP",
 [tool.mypy]
 files = ["custom_components"]
 strict = true
-# Home Assistant riesporta le API dei componenti senza __all__.
+# Home Assistant re-exports the component APIs without __all__.
 implicit_reexport = true
 
 [tool.pytest.ini_options]
